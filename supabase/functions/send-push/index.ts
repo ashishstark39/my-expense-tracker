@@ -151,8 +151,15 @@ Deno.serve(async (req) => {
       const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '')
       const { data } = await db.auth.getUser(token)
       if (!data.user) return json({ error: 'Not signed in' }, 401)
-      const { data: subs } = await db.from('push_subscriptions').select('*').eq('user_id', data.user.id)
-      if (!subs?.length) return json({ error: 'No subscription for this account. Turn notifications on first.' }, 400)
+      const endpoint = typeof body.endpoint === 'string' ? body.endpoint : null
+      let q = db.from('push_subscriptions').select('*').eq('user_id', data.user.id)
+      if (endpoint) q = q.eq('endpoint', endpoint)
+      const { data: subs, error: qErr } = await q
+      if (qErr) return json({ error: `Database error: ${qErr.message}` }, 500)
+      if (!subs?.length) {
+        const { count } = await db.from('push_subscriptions').select('id', { count: 'exact', head: true }).eq('user_id', data.user.id)
+        return json({ error: `This phone has no saved subscription (your account has ${count ?? 0} saved, endpoint ${endpoint ? 'sent' : 'missing'}).` }, 400)
+      }
       const msg = { title: 'Notifications are on', body: 'You will get alerts like this one.', tag: 'test' }
       // iPhone hides notifications while the app is open, so allow a delay to lock the phone first.
       const delay = Math.min(Math.max(Number(body.delay) || 0, 0), 60)

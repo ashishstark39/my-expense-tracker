@@ -27,15 +27,19 @@ const addDays = (iso: string, n: number) => {
 interface Sub { endpoint: string; p256dh: string; auth: string; user_id: string; household_id: string }
 interface Msg { title: string; body: string; tag?: string }
 
-async function send(subs: Sub[], msg: Msg) {
-  await Promise.all(
-    subs.map(async (s) => {
+interface SendResult { ok: boolean; status?: number; message?: string }
+
+async function send(subs: Sub[], msg: Msg): Promise<SendResult[]> {
+  return await Promise.all(
+    subs.map(async (s): Promise<SendResult> => {
       try {
         await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(msg), { TTL: 3600 })
+        return { ok: true }
       } catch (e) {
-        const code = (e as { statusCode?: number }).statusCode
-        if (code === 404 || code === 410) await db.from('push_subscriptions').delete().eq('endpoint', s.endpoint)
-        else console.error('push failed', code, (e as Error).message)
+        const err = e as { statusCode?: number; body?: string; message?: string }
+        console.error('push failed', err.statusCode, err.body ?? err.message)
+        if (err.statusCode === 404 || err.statusCode === 410) await db.from('push_subscriptions').delete().eq('endpoint', s.endpoint)
+        return { ok: false, status: err.statusCode, message: String(err.body ?? err.message ?? e).slice(0, 200) }
       }
     }),
   )
@@ -147,8 +151,10 @@ Deno.serve(async (req) => {
       if (!data.user) return json({ error: 'Not signed in' }, 401)
       const { data: subs } = await db.from('push_subscriptions').select('*').eq('user_id', data.user.id)
       if (!subs?.length) return json({ error: 'No subscription for this account. Turn notifications on first.' }, 400)
-      await send(subs as Sub[], { title: 'Notifications are on', body: 'You will get alerts like this one.', tag: 'test' })
-      return json({ ok: true })
+      const results = await send(subs as Sub[], { title: 'Notifications are on', body: 'You will get alerts like this one.', tag: 'test' })
+      const failed = results.find((r) => !r.ok)
+      if (failed) return json({ error: `Push service refused it (${failed.status ?? 'no status'}): ${failed.message}` }, 502)
+      return json({ ok: true, sent: results.length })
     }
 
     if (!trusted) return json({ error: 'Unauthorized' }, 401)

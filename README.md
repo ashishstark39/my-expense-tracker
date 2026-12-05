@@ -7,7 +7,8 @@ No personal data lives in this repo. All data is in Supabase, protected by Row L
 ## Features
 
 - Home: week, month and quarter views, donut by category, budgets, recent entries.
-- Quick add with a numeric keypad. Note and who paid are required.
+- Quick add with a numeric keypad. Note and who paid are required. Optional photo on the note.
+- Views: opens on your own spending, with Combined, Ashish and Aayushi in the menu.
 - Trends, rule-based Tips, search, category budgets.
 - Live sync between both phones, and offline add (queued until you're back online).
 - Push notifications: partner's new entries, budget alerts, evening and salary reminders.
@@ -30,9 +31,10 @@ No personal data lives in this repo. All data is in Supabase, protected by Row L
 7. Authentication, Sign In / Providers: turn off "Allow new users to sign up".
 8. Authentication, URL Configuration: set Site URL to your live URL.
 9. Run `supabase/grant-service-role.sql` so the push function can read the tables.
-10. `npm run dev` and open the printed address.
+10. Copy `supabase/link-people.example.sql` to `supabase/link-people.local.sql`, fill in the emails and run it, so each login opens on its own view.
+11. `npm run dev` and open the printed address.
 
-For an existing database, the one-off files in `supabase/` (`add-budgets.sql`, `update-categories.sql`, `reorder-categories.sql`, `add-other-category.sql`, `add-bills-category.sql`, `add-delete-push.sql`, `grant-service-role.sql`) are already applied and should not be run again.
+For an existing database, the one-off files in `supabase/` (`add-budgets.sql`, `update-categories.sql`, `reorder-categories.sql`, `add-other-category.sql`, `add-bills-category.sql`, `add-delete-push.sql`, `add-views-photos.sql`, `grant-service-role.sql`) are already applied and should not be run again.
 
 ## Push notifications
 

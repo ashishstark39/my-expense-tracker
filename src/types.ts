@@ -16,6 +16,7 @@ export interface Person {
   name: string
   color: string
   sort_order: number
+  user_id: string | null
 }
 
 export interface Category {
@@ -48,6 +49,7 @@ export interface Transaction {
   income_source_id: string | null
   paid_by_person_id: string | null
   note: string | null
+  photo_path: string | null
   created_at: string
 }
 
@@ -68,4 +70,5 @@ export interface TxInput {
   income_source_id: string | null
   paid_by_person_id: string | null
   note: string | null
+  photo_path?: string | null
 }

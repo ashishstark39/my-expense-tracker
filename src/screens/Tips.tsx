@@ -7,7 +7,8 @@ import { fmt } from '../lib/format'
 import { GRAN_OPTIONS, Segmented } from '../components/Segmented'
 
 export default function Tips() {
-  const { transactions, catMap, incomeSources, household, budgetMap } = useData()
+  const { transactions, catMap, incomeSources, household, budgetMap: allBudgets, scoped } = useData()
+  const budgetMap = useMemo(() => (scoped ? new Map<string, number>() : allBudgets), [scoped, allBudgets])
   const { gran, setGran, period, cfg } = usePeriod('month')
   const res = useMemo(
     () => computeTips({ txs: transactions, period, prev: prevPeriod(period, cfg), catMap, sources: incomeSources, household, budgetMap }),

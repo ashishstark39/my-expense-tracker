@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Doughnut } from 'react-chartjs-2'
-import { IconSearch, IconSettings, IconX } from '@tabler/icons-react'
+import { IconMenu2, IconSearch, IconSettings, IconX } from '@tabler/icons-react'
 import '../components/chartSetup'
 import { useData } from '../data'
 import { usePeriod } from '../lib/usePeriod'
@@ -11,6 +11,7 @@ import { prevPeriod, todayISO } from '../lib/periods'
 import { GRAN_OPTIONS, Segmented } from '../components/Segmented'
 import { PeriodNav } from '../components/PeriodNav'
 import { TxRow } from '../components/TxRow'
+import { Sidebar } from '../components/Sidebar'
 import { TileSheet, type SheetKind } from '../components/TileSheet'
 
 function Tile({ label, value, tone, sub, wide, onClick }: { label: string; value: string; tone?: 'green' | 'red' | 'amber'; sub?: string; wide?: boolean; onClick: () => void }) {
@@ -24,11 +25,12 @@ function Tile({ label, value, tone, sub, wide, onClick }: { label: string; value
 }
 
 export default function Home() {
-  const { transactions, catMap, categories, budgetMap } = useData()
+  const { transactions, catMap, categories, budgetMap, people, scope, scoped } = useData()
   const nav = useNavigate()
   const { gran, setGran, period, cfg, prev, next, canNext } = usePeriod('month')
   const [selected, setSelected] = useState<string | null>(null)
   const [showAll, setShowAll] = useState(false)
+  const [menu, setMenu] = useState(false)
   const [sheet, setSheet] = useState<SheetKind | null>(null)
 
   const txs = useMemo(() => inPeriod(transactions, period), [transactions, period])
@@ -75,7 +77,8 @@ export default function Home() {
   return (
     <div className="page">
       <header className="page-head">
-        <h1>Home</h1>
+        <button className="icon-btn" onClick={() => setMenu(true)} aria-label="Open menu" aria-haspopup="dialog"><IconMenu2 size={24} /></button>
+        <h1>{scoped ? people.find((p) => p.id === scope)?.name ?? 'Home' : 'Combined'}</h1>
         <div>
           <Link to="/search" className="icon-btn" aria-label="Search"><IconSearch size={24} /></Link>
           <Link to="/settings" className="icon-btn" aria-label="Settings"><IconSettings size={24} /></Link>
@@ -103,7 +106,7 @@ export default function Home() {
         )}
       </div>
 
-      {budgetRows.length > 0 && (
+      {!scoped && budgetRows.length > 0 && (
         <section className="card">
           <h2>Budgets</h2>
           <ul className="plain">
@@ -188,6 +191,7 @@ export default function Home() {
           <button className="btn ghost full" onClick={() => setShowAll(true)}>Show all {visible.length}</button>
         )}
       </section>
+      {menu && <Sidebar onClose={() => setMenu(false)} />}
       {sheet && (
         <TileSheet
           kind={sheet}

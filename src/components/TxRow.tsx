@@ -1,3 +1,4 @@
+import { IconPhoto } from '@tabler/icons-react'
 import { useData } from '../data'
 import { fmtDate, fmtExact } from '../lib/format'
 import { iconFor } from '../lib/icons'
@@ -17,7 +18,7 @@ export function TxRow({ tx, onClick }: { tx: Transaction; onClick: () => void })
     <button className="tx" onClick={onClick}>
       <span className="tx-ico" style={{ background: color }}><Icon size={18} stroke={1.75} color="#fff" /></span>
       <span className="tx-main">
-        <span className="tx-title">{title}</span>
+        <span className="tx-title">{title}{tx.photo_path && <IconPhoto size={14} className="tx-photo" aria-label="Has photo" />}</span>
         <span className="tx-sub">{sub}</span>
       </span>
       <span className={isCredit ? 'tx-amt credit' : 'tx-amt'}>{isCredit ? '+' : ''}{fmtExact(tx.amount)}</span>

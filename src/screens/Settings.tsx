@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { IconArrowDown, IconArrowLeft, IconArrowUp, IconPencil, IconPlus } from '@tabler/icons-react'
+import { IconArrowDown, IconArrowLeft, IconArrowUp, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react'
 import { supabase } from '../supabase'
 import { useData } from '../data'
 import { ICONS, iconFor } from '../lib/icons'
@@ -51,7 +51,7 @@ function Row({ color, name, sub, onEdit, onUp, onDown, muted }: { color?: string
 
 export default function Settings() {
   const nav = useNavigate()
-  const { household, people, categories, incomeSources, transactions, catMap, srcMap, personMap, budgetMap, reload } = useData()
+  const { household, people, categories, incomeSources, allTransactions: transactions, catMap, srcMap, personMap, budgetMap, reload } = useData()
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
   const [editCat, setEditCat] = useState<CatDraft | null>(null)
@@ -112,6 +112,15 @@ export default function Settings() {
     if (b.error) return setError(b.error.message)
     await reload()
     setEditCat(null)
+  }
+
+  async function deleteCat() {
+    if (!editCat?.id) return
+    const used = transactions.filter((t) => t.category_id === editCat.id).length
+    if (used > 0) return setError(`${editCat.name} has ${used} ${used === 1 ? 'entry' : 'entries'}, so it can't be deleted. Tick Archived instead to hide it.`)
+    if (!window.confirm(`Delete category ${editCat.name}?`)) return
+    await supabase.from('budgets').delete().eq('category_id', editCat.id)
+    if (await run(supabase.from('categories').delete().eq('id', editCat.id))) setEditCat(null)
   }
 
   async function savePerson() {
@@ -303,7 +312,7 @@ export default function Settings() {
             {editCat.id && (
               <label className="check"><input type="checkbox" checked={editCat.archived ?? false} onChange={(e) => setEditCat({ ...editCat, archived: e.target.checked })} /> Archived (hidden from Add, history kept)</label>
             )}
-            <div className="btn-row"><button className="btn ghost" onClick={() => setEditCat(null)}>Cancel</button><button className="btn primary" onClick={() => void saveCat()}>Save</button></div>
+            <div className="btn-row">{editCat.id && <button className="btn ghost danger" onClick={() => void deleteCat()}><IconTrash size={18} /> Delete</button>}<button className="btn ghost" onClick={() => setEditCat(null)}>Cancel</button><button className="btn primary" onClick={() => void saveCat()}>Save</button></div>
           </div>
         )}
       </Section>

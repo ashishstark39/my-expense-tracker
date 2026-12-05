@@ -24,6 +24,10 @@ interface DataState {
   incomeSources: IncomeSource[]
   budgets: Budget[]
   transactions: Transaction[]
+  allTransactions: Transaction[]
+  scope: string
+  setScope: (s: string) => void
+  scoped: boolean
   catMap: Map<string, Category>
   personMap: Map<string, Person>
   srcMap: Map<string, IncomeSource>
@@ -109,9 +113,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null)
   const [offline, setOffline] = useState(false)
   const [syncError, setSyncError] = useState<string | null>(null)
+  const [userId, setUserId] = useState<string | null>(null)
+  const [scopeSel, setScopeSel] = useState<string | null>(null)
   const [queue, setQueue] = useState<TxInput[]>(() => readJSON<TxInput[]>(QUEUE_KEY, []))
   const queueRef = useRef(queue)
   const flushing = useRef(false)
+
+  useEffect(() => {
+    void supabase.auth.getSession().then(({ data }) => setUserId(data.session?.user.id ?? null))
+  }, [])
 
   const persistQueue = useCallback((q: TxInput[]) => {
     queueRef.current = q
@@ -223,21 +233,34 @@ export function DataProvider({ children }: { children: ReactNode }) {
       persistQueue(queueRef.current.filter((q) => q.id !== id))
       return {}
     }
+    const photo = loaded?.transactions.find((t) => t.id === id)?.photo_path
     const { error } = await supabase.from('transactions').delete().eq('id', id)
     if (error) return { error: isNetworkError(error) ? "You're offline. Deleting needs a connection." : error.message }
+    if (photo) void supabase.storage.from('receipts').remove([photo])
     await reload()
     return {}
-  }, [persistQueue, reload])
+  }, [persistQueue, reload, loaded])
 
   const value = useMemo<DataState | null>(() => {
     if (!loaded) return null
     const serverIds = new Set(loaded.transactions.map((t) => t.id))
     const waiting = queue.filter((q) => q.id && !serverIds.has(q.id))
     const pending = waiting.map((q) => ({ ...q, id: q.id as string, created_at: new Date().toISOString() }) as Transaction)
-    const transactions = [...pending, ...loaded.transactions].sort((a, b) => b.date.localeCompare(a.date))
+    const allTransactions = [...pending, ...loaded.transactions].sort((a, b) => b.date.localeCompare(a.date))
+    const srcPerson = new Map(loaded.incomeSources.map((x) => [x.id, x.person_id]))
+    const mine = loaded.people.find((p) => p.user_id && p.user_id === userId)?.id
+    const scope = scopeSel ?? mine ?? 'all'
+    // A person's view: expenses they paid, and credits from their income sources.
+    const transactions = scope === 'all'
+      ? allTransactions
+      : allTransactions.filter((t) => (t.type === 'expense' ? t.paid_by_person_id === scope : !!t.income_source_id && srcPerson.get(t.income_source_id) === scope))
     return {
       ...loaded,
       transactions,
+      allTransactions,
+      scope,
+      setScope: setScopeSel,
+      scoped: scope !== 'all',
       catMap: new Map(loaded.categories.map((c) => [c.id, c])),
       personMap: new Map(loaded.people.map((p) => [p.id, p])),
       srcMap: new Map(loaded.incomeSources.map((s) => [s.id, s])),
@@ -251,7 +274,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       updateTx,
       deleteTx,
     }
-  }, [loaded, queue, offline, syncError, reload, flush, addTx, updateTx, deleteTx])
+  }, [loaded, userId, scopeSel, queue, offline, syncError, reload, flush, addTx, updateTx, deleteTx])
 
   if (error && !loaded) {
     return (

@@ -21,7 +21,8 @@ create table public.people (
   household_id uuid not null references public.households(id) on delete cascade,
   name text not null,
   color text not null default '#185FA5',
-  sort_order int not null default 0
+  sort_order int not null default 0,
+  user_id uuid references auth.users(id) on delete set null
 );
 create index people_household_idx on public.people(household_id);
 
@@ -57,6 +58,7 @@ create table public.transactions (
   income_source_id uuid references public.income_sources(id) on delete restrict,
   paid_by_person_id uuid references public.people(id) on delete set null,
   note text,
+  photo_path text,
   created_by uuid default auth.uid() references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   check (
@@ -139,3 +141,16 @@ end $$;
 -- The push edge function runs as service_role and needs table access.
 grant usage on schema public to service_role;
 grant select, insert, update, delete on all tables in schema public to service_role;
+
+-- Note photos (private bucket, members only).
+insert into storage.buckets (id, name, public)
+values ('receipts', 'receipts', false)
+on conflict (id) do nothing;
+
+-- Files live under "<household_id>/<file>". Only household members can touch them.
+create policy receipts_select on storage.objects for select to authenticated
+  using (bucket_id = 'receipts' and public.is_member(((storage.foldername(name))[1])::uuid));
+create policy receipts_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'receipts' and public.is_member(((storage.foldername(name))[1])::uuid));
+create policy receipts_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'receipts' and public.is_member(((storage.foldername(name))[1])::uuid));

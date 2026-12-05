@@ -1,10 +1,11 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { IconArrowLeft, IconBackspace, IconTrash } from '@tabler/icons-react'
+import { IconArrowLeft, IconBackspace, IconPhoto, IconTrash, IconX } from '@tabler/icons-react'
 import { useData } from '../data'
 import { iconFor } from '../lib/icons'
 import { getPref, setPref } from '../lib/store'
 import { todayISO } from '../lib/periods'
+import { compressImage, photoUrl, removePhoto, uploadPhoto } from '../lib/photo'
 import { Segmented } from '../components/Segmented'
 import type { TxType } from '../types'
 
@@ -20,8 +21,8 @@ function display(s: string): string {
 export default function Add() {
   const { id } = useParams()
   const nav = useNavigate()
-  const { household, people, categories, incomeSources, transactions, addTx, updateTx, deleteTx } = useData()
-  const editing = id ? transactions.find((t) => t.id === id) : undefined
+  const { household, people, categories, incomeSources, allTransactions, addTx, updateTx, deleteTx } = useData()
+  const editing = id ? allTransactions.find((t) => t.id === id) : undefined
 
   const [type, setType] = useState<TxType>(editing?.type ?? 'expense')
   const [amount, setAmount] = useState(editing ? String(editing.amount) : '')
@@ -30,11 +31,43 @@ export default function Add() {
   const [paidBy, setPaidBy] = useState<string | null>(editing?.paid_by_person_id ?? null)
   const [date, setDate] = useState(editing?.date ?? todayISO())
   const [note, setNote] = useState(editing?.note ?? '')
+  const [photoPath, setPhotoPath] = useState<string | null>(editing?.photo_path ?? null)
+  const [newPhoto, setNewPhoto] = useState<Blob | null>(null)
+  const [preview, setPreview] = useState<string | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [expanded, setExpanded] = useState(!!editing)
   const [overflowing, setOverflowing] = useState(false)
   const chipsRef = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (newPhoto) {
+      const u = URL.createObjectURL(newPhoto)
+      setPreview(u)
+      return () => URL.revokeObjectURL(u)
+    }
+    if (!photoPath) return setPreview(null)
+    let live = true
+    void photoUrl(photoPath).then((u) => live && setPreview(u))
+    return () => { live = false }
+  }, [newPhoto, photoPath])
+
+  async function pickPhoto(file: File | undefined) {
+    if (!file) return
+    if (!navigator.onLine) return setError('Photos need a connection. Save the entry now and add the photo later.')
+    setError(null)
+    try {
+      setNewPhoto(await compressImage(file))
+    } catch {
+      setError('Could not read that photo.')
+    }
+  }
+
+  function dropPhoto() {
+    setNewPhoto(null)
+    setPhotoPath(null)
+  }
 
   useLayoutEffect(() => {
     const el = chipsRef.current
@@ -73,6 +106,16 @@ export default function Add() {
     if (!ready || busy) return
     setBusy(true)
     setError(null)
+    let path = photoPath
+    if (newPhoto) {
+      try {
+        path = await uploadPhoto(household.id, newPhoto)
+      } catch (e) {
+        setError(`Photo upload failed: ${e instanceof Error ? e.message : 'try again'}`)
+        setBusy(false)
+        return
+      }
+    }
     const row = {
       household_id: household.id,
       type,
@@ -82,6 +125,7 @@ export default function Add() {
       income_source_id: type === 'credit' ? srcId : null,
       paid_by_person_id: type === 'expense' ? paidBy : null,
       note: note.trim() || null,
+      photo_path: path,
     }
     const res = editing ? await updateTx(editing.id, row) : await addTx(row)
     if (res.error) {
@@ -89,6 +133,8 @@ export default function Add() {
       setBusy(false)
       return
     }
+    const old = editing?.photo_path
+    if (old && old !== path) void removePhoto(old)
     if (type === 'expense' && catId) setPref('et.lastCat', catId)
     nav('/')
   }
@@ -151,8 +197,18 @@ export default function Add() {
 
       <div className="meta-row">
         <input type="date" aria-label="Date" value={date} onChange={(e) => setDate(e.target.value)} />
-        <input type="text" aria-label="Note" placeholder="Note (required)" required value={note} onChange={(e) => setNote(e.target.value)} />
+        <div className="note-wrap">
+          <input type="text" aria-label="Note" placeholder="Note (required)" required value={note} onChange={(e) => setNote(e.target.value)} />
+          <button type="button" className="icon-btn" onClick={() => fileRef.current?.click()} aria-label="Add photo (optional)"><IconPhoto size={22} /></button>
+          <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { void pickPhoto(e.target.files?.[0]); e.target.value = '' }} />
+        </div>
       </div>
+      {(newPhoto || photoPath) && (
+        <div className="photo-thumb">
+          {preview ? <a href={preview} target="_blank" rel="noreferrer"><img src={preview} alt="Attached photo" /></a> : <span className="muted small">Loading photo…</span>}
+          <button type="button" className="icon-btn" onClick={dropPhoto} aria-label="Remove photo"><IconX size={18} /></button>
+        </div>
+      )}
 
       <div className="keypad">
         {KEYS.map((k) => (

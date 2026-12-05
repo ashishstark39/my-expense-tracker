@@ -188,3 +188,22 @@ button { cursor: pointer; }
   display: flex; align-items: center; justify-content: center;
 }
 .keypad button:active { filter: brightness(0.92); }
+
+/* Trends */
+.bar-wrap { position: relative; height: 230px; margin-top: 10px; }
+.stack { display: flex; height: 12px; border-radius: 6px; overflow: hidden; margin: 10px 0 8px; background: var(--tile); }
+.plain { list-style: none; margin: 0; padding: 0; }
+.plain li { min-height: 40px; border-top: 0.5px solid var(--border); font-size: 14px; }
+.plain li:first-child { border-top: none; }
+.neg { color: var(--red); }
+.pos { color: var(--green); }
+.card h2 + .plain, .card h2 + p { margin-top: 8px; }
+
+/* Tips */
+.progress { height: 8px; border-radius: 4px; background: var(--tile); overflow: hidden; margin-top: 10px; }
+.progress i { display: block; height: 100%; background: var(--green); border-radius: 4px; }
+.tip p { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+.tip.warn { background: var(--amber-bg); border-color: transparent; }
+.tip.warn h2 { color: var(--amber); }
+.tip.good { background: var(--green-bg); border-color: transparent; }
+.tip.good h2 { color: var(--green); }

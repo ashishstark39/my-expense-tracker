@@ -6,6 +6,8 @@ import { DataProvider } from './data'
 import Login from './screens/Login'
 import Home from './screens/Home'
 import Add from './screens/Add'
+import Trends from './screens/Trends'
+import Tips from './screens/Tips'
 import { TabBar } from './components/TabBar'
 
 const Soon = () => <div className="page muted">Coming soon</div>
@@ -29,8 +31,8 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/add" element={<Add />} />
           <Route path="/edit/:id" element={<Add />} />
-          <Route path="/trends" element={<Soon />} />
-          <Route path="/tips" element={<Soon />} />
+          <Route path="/trends" element={<Trends />} />
+          <Route path="/tips" element={<Tips />} />
           <Route path="/settings" element={<Soon />} />
         </Routes>
         <TabBar />

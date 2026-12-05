@@ -28,9 +28,10 @@ interface Input {
   catMap: Map<string, Category>
   sources: IncomeSource[]
   household: Household
+  budgetMap: Map<string, number>
 }
 
-export function computeTips({ txs: all, period, catMap, sources, household, prev }: Input): TipsResult {
+export function computeTips({ txs: all, period, catMap, sources, household, prev, budgetMap }: Input): TipsResult {
   const txs = inPeriod(all, period)
   const sum = summarize(txs, catMap)
   const target = Number(household.savings_target_pct)
@@ -46,6 +47,21 @@ export function computeTips({ txs: all, period, catMap, sources, household, prev
     })
   } else if (savingsRate !== null) {
     tips.push({ id: 'gap', tone: 'good', title: 'Savings target met', body: `You've kept ${Math.round(savingsRate)}% of income, ahead of your ${target}% target.` })
+  }
+
+  // Budgets close to or past their limit (only categories with a budget set)
+  const bFactor = period.gran === 'month' ? 1 : period.gran === 'quarter' ? 3 : 12 / 52
+  const spentNow = spendByCategory(txs, catMap)
+  for (const [id, monthly] of budgetMap) {
+    const limit = monthly * bFactor
+    const spent = spentNow.get(id)?.amount ?? 0
+    if (limit <= 0 || spent < limit * 0.8) continue
+    const name = catMap.get(id)?.name
+    tips.push({
+      id: `budget-${id}`, tone: 'warn',
+      title: spent >= limit ? `${name} is over budget` : `${name} is at ${Math.round((spent / limit) * 100)}% of budget`,
+      body: spent >= limit ? `${fmt(spent - limit)} over the ${fmt(limit)} limit.` : `${fmt(limit - spent)} left of ${fmt(limit)}.`,
+    })
   }
 
   // Categories up more than 20%

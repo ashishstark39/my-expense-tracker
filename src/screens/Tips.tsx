@@ -7,11 +7,11 @@ import { fmt } from '../lib/format'
 import { GRAN_OPTIONS, Segmented } from '../components/Segmented'
 
 export default function Tips() {
-  const { transactions, catMap, incomeSources, household } = useData()
+  const { transactions, catMap, incomeSources, household, budgetMap } = useData()
   const { gran, setGran, period, cfg } = usePeriod('month')
   const res = useMemo(
-    () => computeTips({ txs: transactions, period, prev: prevPeriod(period, cfg), catMap, sources: incomeSources, household }),
-    [transactions, period, cfg, catMap, incomeSources, household],
+    () => computeTips({ txs: transactions, period, prev: prevPeriod(period, cfg), catMap, sources: incomeSources, household, budgetMap }),
+    [transactions, period, cfg, catMap, incomeSources, household, budgetMap],
   )
   const pct = res.savingsRate === null ? 0 : Math.min(100, Math.max(0, (res.savingsRate / res.target) * 100))
 

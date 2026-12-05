@@ -50,3 +50,22 @@ export interface Transaction {
   note: string | null
   created_at: string
 }
+
+export interface Budget {
+  id: string
+  household_id: string
+  category_id: string
+  monthly_amount: number
+}
+
+export interface TxInput {
+  id?: string
+  household_id: string
+  type: TxType
+  amount: number
+  date: string
+  category_id: string | null
+  income_source_id: string | null
+  paid_by_person_id: string | null
+  note: string | null
+}

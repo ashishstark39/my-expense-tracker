@@ -12,6 +12,7 @@ const COLORS = ['#534AB7', '#D4537E', '#D85A30', '#378ADD', '#888780', '#1D9E75'
 const CSV_HEAD = ['date', 'type', 'amount', 'category', 'income_source', 'paid_by', 'note']
 
 type Err = { message: string } | null
+type CatDraft = Partial<Category> & { budget?: string }
 
 function Swatches({ value, onChange }: { value: string; onChange: (c: string) => void }) {
   return (
@@ -49,10 +50,10 @@ function Row({ color, name, sub, onEdit, onUp, onDown, muted }: { color?: string
 
 export default function Settings() {
   const nav = useNavigate()
-  const { household, people, categories, incomeSources, transactions, catMap, srcMap, personMap, reload } = useData()
+  const { household, people, categories, incomeSources, transactions, catMap, srcMap, personMap, budgetMap, reload } = useData()
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
-  const [editCat, setEditCat] = useState<Partial<Category> | null>(null)
+  const [editCat, setEditCat] = useState<CatDraft | null>(null)
   const [editPerson, setEditPerson] = useState<Partial<Person> | null>(null)
   const [editSrc, setEditSrc] = useState<Partial<IncomeSource> | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -80,11 +81,25 @@ export default function Settings() {
 
   async function saveCat() {
     if (!editCat?.name?.trim()) return setError('Enter a name.')
+    setError(null)
     const row = { name: editCat.name.trim(), kind: editCat.kind ?? 'expense', color: editCat.color ?? COLORS[0], icon: editCat.icon ?? 'tag', archived: editCat.archived ?? false }
-    const ok = editCat.id
-      ? await run(supabase.from('categories').update(row).eq('id', editCat.id))
-      : await run(supabase.from('categories').insert({ ...row, household_id: household.id, sort_order: Math.max(-1, ...categories.map((c) => c.sort_order)) + 1 }))
-    if (ok) setEditCat(null)
+    let id = editCat.id
+    if (id) {
+      const { error } = await supabase.from('categories').update(row).eq('id', id)
+      if (error) return setError(error.message)
+    } else {
+      const sort_order = Math.max(-1, ...categories.map((c) => c.sort_order)) + 1
+      const { data, error } = await supabase.from('categories').insert({ ...row, household_id: household.id, sort_order }).select('id').single()
+      if (error) return setError(error.message)
+      id = data.id as string
+    }
+    const amount = Number(editCat.budget)
+    const b = row.kind === 'expense' && amount > 0
+      ? await supabase.from('budgets').upsert({ household_id: household.id, category_id: id, monthly_amount: amount }, { onConflict: 'category_id' })
+      : await supabase.from('budgets').delete().eq('category_id', id)
+    if (b.error) return setError(b.error.message)
+    await reload()
+    setEditCat(null)
   }
 
   async function savePerson() {
@@ -231,7 +246,7 @@ export default function Settings() {
 
       <Section title="Categories" onAdd={() => setEditCat({ kind: 'expense', color: COLORS[0], icon: 'tag' })}>
         {sortedCats.map((c, i) => (
-          <Row key={c.id} color={c.color} name={c.name} sub={c.kind === 'expense' ? undefined : c.kind} muted={c.archived} onEdit={() => setEditCat(c)} onUp={i > 0 ? () => void swap('categories', sortedCats, i, -1) : undefined} onDown={i < sortedCats.length - 1 ? () => void swap('categories', sortedCats, i, 1) : undefined} />
+          <Row key={c.id} color={c.color} name={c.name} sub={c.kind === 'expense' ? (budgetMap.has(c.id) ? `budget ${budgetMap.get(c.id)?.toLocaleString('en-IN')} a month` : undefined) : c.kind} muted={c.archived} onEdit={() => setEditCat({ ...c, budget: budgetMap.get(c.id)?.toString() ?? '' })} onUp={i > 0 ? () => void swap('categories', sortedCats, i, -1) : undefined} onDown={i < sortedCats.length - 1 ? () => void swap('categories', sortedCats, i, 1) : undefined} />
         ))}
         {editCat && (
           <div className="editor">
@@ -241,6 +256,11 @@ export default function Settings() {
                 <option value="expense">Spending</option><option value="investment">Investment</option><option value="savings">Savings</option>
               </select>
             </label>
+            {(editCat.kind ?? 'expense') === 'expense' && (
+              <label className="field"><span>Monthly budget in ₹ (optional, leave empty for none)</span>
+                <input type="number" inputMode="decimal" min={0} value={editCat.budget ?? ''} onChange={(e) => setEditCat({ ...editCat, budget: e.target.value })} />
+              </label>
+            )}
             <Swatches value={editCat.color ?? COLORS[0]} onChange={(color) => setEditCat({ ...editCat, color })} />
             <div className="icon-grid" role="group" aria-label="Icon">
               {Object.keys(ICONS).map((k) => { const I = iconFor(k); return <button key={k} type="button" className={editCat.icon === k ? 'on' : ''} onClick={() => setEditCat({ ...editCat, icon: k })} aria-label={k}><I size={20} /></button> })}

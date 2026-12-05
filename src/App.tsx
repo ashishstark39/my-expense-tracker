@@ -9,6 +9,9 @@ import Add from './screens/Add'
 import Trends from './screens/Trends'
 import Tips from './screens/Tips'
 import Settings from './screens/Settings'
+import Search from './screens/Search'
+import { SyncBanner } from './components/SyncBanner'
+import { setPref } from './lib/store'
 import { TabBar } from './components/TabBar'
 
 export default function App() {
@@ -16,7 +19,10 @@ export default function App() {
 
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => {
+      if (!s) setPref('et.snapshot', null)
+      setSession(s)
+    })
     return () => data.subscription.unsubscribe()
   }, [])
 
@@ -26,12 +32,14 @@ export default function App() {
   return (
     <DataProvider>
       <HashRouter>
+        <SyncBanner />
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/add" element={<Add />} />
           <Route path="/edit/:id" element={<Add />} />
           <Route path="/trends" element={<Trends />} />
           <Route path="/tips" element={<Tips />} />
+          <Route path="/search" element={<Search />} />
           <Route path="/settings" element={<Settings />} />
         </Routes>
         <TabBar />

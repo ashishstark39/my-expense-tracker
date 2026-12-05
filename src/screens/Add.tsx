@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { IconArrowLeft, IconBackspace, IconTrash } from '@tabler/icons-react'
-import { supabase } from '../supabase'
 import { useData } from '../data'
 import { iconFor } from '../lib/icons'
 import { getPref, setPref } from '../lib/store'
@@ -21,7 +20,7 @@ function display(s: string): string {
 export default function Add() {
   const { id } = useParams()
   const nav = useNavigate()
-  const { household, people, categories, incomeSources, transactions, reload } = useData()
+  const { household, people, categories, incomeSources, transactions, addTx, updateTx, deleteTx } = useData()
   const editing = id ? transactions.find((t) => t.id === id) : undefined
 
   const [type, setType] = useState<TxType>(editing?.type ?? 'expense')
@@ -73,30 +72,26 @@ export default function Add() {
       paid_by_person_id: type === 'expense' ? paidBy : null,
       note: note.trim() || null,
     }
-    const { error } = editing
-      ? await supabase.from('transactions').update(row).eq('id', editing.id)
-      : await supabase.from('transactions').insert(row)
-    if (error) {
-      setError(error.message)
+    const res = editing ? await updateTx(editing.id, row) : await addTx(row)
+    if (res.error) {
+      setError(res.error)
       setBusy(false)
       return
     }
     if (type === 'expense' && catId) setPref('et.lastCat', catId)
     if (type === 'expense') setPref('et.lastPaid', paidBy)
-    await reload()
     nav('/')
   }
 
   async function remove() {
     if (!editing || !window.confirm('Delete this entry?')) return
     setBusy(true)
-    const { error } = await supabase.from('transactions').delete().eq('id', editing.id)
-    if (error) {
-      setError(error.message)
+    const res = await deleteTx(editing.id)
+    if (res.error) {
+      setError(res.error)
       setBusy(false)
       return
     }
-    await reload()
     nav('/')
   }
 

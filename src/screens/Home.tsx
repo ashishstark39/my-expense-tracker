@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Doughnut } from 'react-chartjs-2'
-import { IconSettings, IconX } from '@tabler/icons-react'
+import { IconSearch, IconSettings, IconX } from '@tabler/icons-react'
 import '../components/chartSetup'
 import { useData } from '../data'
 import { usePeriod } from '../lib/usePeriod'
@@ -23,7 +23,7 @@ function Tile({ label, value, tone, sub }: { label: string; value: string; tone?
 }
 
 export default function Home() {
-  const { transactions, catMap } = useData()
+  const { transactions, catMap, categories, budgetMap } = useData()
   const nav = useNavigate()
   const { gran, setGran, period, cfg, prev, next, canNext } = usePeriod('month')
   const [selected, setSelected] = useState<string | null>(null)
@@ -33,6 +33,19 @@ export default function Home() {
   const sum = useMemo(() => summarize(txs, catMap), [txs, catMap])
   const prevSum = useMemo(() => summarize(inPeriod(transactions, prevPeriod(period, cfg)), catMap), [transactions, period, cfg, catMap])
   const byCat = useMemo(() => [...spendByCategory(txs, catMap).entries()].sort((a, b) => b[1].amount - a[1].amount), [txs, catMap])
+
+  const budgetRows = useMemo(() => {
+    const factor = gran === 'month' ? 1 : gran === 'quarter' ? 3 : 12 / 52
+    const spentMap = new Map(byCat.map(([id, v]) => [id, v.amount]))
+    return categories
+      .filter((c) => !c.archived && c.kind === 'expense' && budgetMap.has(c.id))
+      .map((c) => {
+        const limit = (budgetMap.get(c.id) as number) * factor
+        const spent = spentMap.get(c.id) ?? 0
+        return { c, limit, spent, left: limit - spent }
+      })
+      .sort((a, b) => b.spent / b.limit - a.spent / a.limit)
+  }, [gran, byCat, categories, budgetMap])
 
   const daysElapsed = useMemo(() => {
     const t = todayISO()
@@ -54,7 +67,10 @@ export default function Home() {
     <div className="page">
       <header className="page-head">
         <h1>Home</h1>
-        <Link to="/settings" className="icon-btn" aria-label="Settings"><IconSettings size={24} /></Link>
+        <div>
+          <Link to="/search" className="icon-btn" aria-label="Search"><IconSearch size={24} /></Link>
+          <Link to="/settings" className="icon-btn" aria-label="Settings"><IconSettings size={24} /></Link>
+        </div>
       </header>
       <Segmented value={gran} options={GRAN_OPTIONS} onChange={changeGran} />
       <PeriodNav label={period.label} onPrev={() => { prev(); setSelected(null) }} onNext={() => { next(); setSelected(null) }} canNext={canNext} />
@@ -76,6 +92,30 @@ export default function Home() {
           </>
         )}
       </div>
+
+      {budgetRows.length > 0 && (
+        <section className="card">
+          <h2>Budgets</h2>
+          <ul className="plain">
+            {budgetRows.map(({ c, limit, spent, left }) => {
+              const ratio = spent / limit
+              const tone = ratio >= 1 ? 'over' : ratio >= 0.8 ? 'near' : 'ok'
+              return (
+                <li key={c.id} className="budget">
+                  <div className="row-between">
+                    <span><span className="dot" style={{ background: c.color }} /> {c.name}</span>
+                    <b className={`bud-${tone}`}>{left >= 0 ? `${fmt(left)} left` : `${fmt(-left)} over`}</b>
+                  </div>
+                  <div className="progress thin" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(ratio * 100))} aria-label={`${c.name} budget used`}>
+                    <i className={`bud-fill-${tone}`} style={{ width: `${Math.min(100, ratio * 100)}%` }} />
+                  </div>
+                  <small className="muted">{fmt(spent)} of {fmt(limit)}</small>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
 
       <section className="card">
         <h2>Spending by category</h2>

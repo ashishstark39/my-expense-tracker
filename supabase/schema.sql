@@ -67,6 +67,14 @@ create table public.transactions (
 create index transactions_household_idx on public.transactions(household_id);
 create index transactions_date_idx on public.transactions(household_id, date desc);
 
+create table public.budgets (
+  id uuid primary key default gen_random_uuid(),
+  household_id uuid not null references public.households(id) on delete cascade,
+  category_id uuid not null unique references public.categories(id) on delete cascade,
+  monthly_amount numeric(12,2) not null check (monthly_amount > 0)
+);
+create index budgets_household_idx on public.budgets(household_id);
+
 -- Membership check used by every policy. SECURITY DEFINER avoids recursive RLS.
 create or replace function public.is_member(hid uuid)
 returns boolean
@@ -88,6 +96,7 @@ alter table public.people enable row level security;
 alter table public.categories enable row level security;
 alter table public.income_sources enable row level security;
 alter table public.transactions enable row level security;
+alter table public.budgets enable row level security;
 
 create policy households_select on public.households
   for select to authenticated using (public.is_member(id));
@@ -103,6 +112,8 @@ create policy categories_all on public.categories
   for all to authenticated using (public.is_member(household_id)) with check (public.is_member(household_id));
 create policy income_sources_all on public.income_sources
   for all to authenticated using (public.is_member(household_id)) with check (public.is_member(household_id));
+create policy budgets_all on public.budgets
+  for all to authenticated using (public.is_member(household_id)) with check (public.is_member(household_id));
 create policy transactions_all on public.transactions
   for all to authenticated using (public.is_member(household_id)) with check (public.is_member(household_id));
 
@@ -110,5 +121,17 @@ create policy transactions_all on public.transactions
 grant usage on schema public to authenticated;
 grant select, update on public.households to authenticated;
 grant select on public.household_members to authenticated;
-grant select, insert, update, delete on public.people, public.categories, public.income_sources, public.transactions to authenticated;
+grant select, insert, update, delete on public.people, public.categories, public.income_sources, public.transactions, public.budgets to authenticated;
 grant execute on function public.is_member(uuid) to authenticated;
+
+-- Realtime sync between phones.
+do $$
+declare t text;
+begin
+  foreach t in array array['transactions', 'categories', 'people', 'income_sources', 'budgets', 'households'] loop
+    begin
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    exception when duplicate_object then null;
+    end;
+  end loop;
+end $$;

@@ -1,17 +1,41 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { supabase } from './supabase'
-import type { Category, Household, IncomeSource, Person, Transaction } from './types'
+import { getPref, setPref } from './lib/store'
+import type { Budget, Category, Household, IncomeSource, Person, Transaction, TxInput } from './types'
+
+const QUEUE_KEY = 'et.queue'
+const SNAP_KEY = 'et.snapshot'
+
+interface Loaded {
+  household: Household
+  people: Person[]
+  categories: Category[]
+  incomeSources: IncomeSource[]
+  budgets: Budget[]
+  transactions: Transaction[]
+}
+
+type MutationResult = { error?: string; queued?: boolean }
 
 interface DataState {
   household: Household
   people: Person[]
   categories: Category[]
   incomeSources: IncomeSource[]
+  budgets: Budget[]
   transactions: Transaction[]
   catMap: Map<string, Category>
   personMap: Map<string, Person>
   srcMap: Map<string, IncomeSource>
+  budgetMap: Map<string, number>
+  pendingIds: Set<string>
+  offline: boolean
+  syncError: string | null
   reload: () => Promise<void>
+  flush: () => Promise<void>
+  addTx: (input: TxInput) => Promise<MutationResult>
+  updateTx: (id: string, input: TxInput) => Promise<MutationResult>
+  deleteTx: (id: string) => Promise<MutationResult>
 }
 
 const Ctx = createContext<DataState | null>(null)
@@ -20,6 +44,22 @@ export function useData(): DataState {
   const v = useContext(Ctx)
   if (!v) throw new Error('useData outside DataProvider')
   return v
+}
+
+const errMsg = (e: unknown): string =>
+  e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : String(e)
+
+const isNetworkError = (e: unknown): boolean =>
+  !navigator.onLine || /failed to fetch|networkerror|network request failed|load failed|fetch/i.test(errMsg(e))
+
+function readJSON<T>(key: string, fallback: T): T {
+  const raw = getPref(key)
+  if (!raw) return fallback
+  try {
+    return JSON.parse(raw) as T
+  } catch {
+    return fallback
+  }
 }
 
 async function fetchAllTransactions(householdId: string): Promise<Transaction[]> {
@@ -40,36 +80,26 @@ async function fetchAllTransactions(householdId: string): Promise<Transaction[]>
   return rows
 }
 
-interface Loaded {
-  household: Household
-  people: Person[]
-  categories: Category[]
-  incomeSources: IncomeSource[]
-  transactions: Transaction[]
-}
-
 async function loadAll(): Promise<Loaded | null> {
-  const { data: member, error: mErr } = await supabase
-    .from('household_members')
-    .select('household_id')
-    .limit(1)
-    .maybeSingle()
+  const { data: member, error: mErr } = await supabase.from('household_members').select('household_id').limit(1).maybeSingle()
   if (mErr) throw mErr
   if (!member) return null
   const hid = member.household_id as string
-  const [h, p, c, s, t] = await Promise.all([
+  const [h, p, c, s, b, t] = await Promise.all([
     supabase.from('households').select('*').eq('id', hid).single(),
     supabase.from('people').select('*').eq('household_id', hid).order('sort_order'),
     supabase.from('categories').select('*').eq('household_id', hid).order('sort_order'),
     supabase.from('income_sources').select('*').eq('household_id', hid).order('name'),
+    supabase.from('budgets').select('*').eq('household_id', hid),
     fetchAllTransactions(hid),
   ])
-  for (const r of [h, p, c, s]) if (r.error) throw r.error
+  for (const r of [h, p, c, s, b]) if (r.error) throw r.error
   return {
     household: h.data as Household,
     people: p.data as Person[],
     categories: c.data as Category[],
     incomeSources: s.data as IncomeSource[],
+    budgets: (b.data as Budget[]).map((x) => ({ ...x, monthly_amount: Number(x.monthly_amount) })),
     transactions: t,
   }
 }
@@ -77,32 +107,153 @@ async function loadAll(): Promise<Loaded | null> {
 export function DataProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState<Loaded | null | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
+  const [offline, setOffline] = useState(false)
+  const [syncError, setSyncError] = useState<string | null>(null)
+  const [queue, setQueue] = useState<TxInput[]>(() => readJSON<TxInput[]>(QUEUE_KEY, []))
+  const queueRef = useRef(queue)
+  const flushing = useRef(false)
+
+  const persistQueue = useCallback((q: TxInput[]) => {
+    queueRef.current = q
+    setQueue(q)
+    setPref(QUEUE_KEY, JSON.stringify(q))
+  }, [])
 
   const reload = useCallback(async () => {
     try {
-      setLoaded(await loadAll())
+      const l = await loadAll()
+      setLoaded(l)
+      setOffline(false)
       setError(null)
+      if (l) setPref(SNAP_KEY, JSON.stringify(l))
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      if (isNetworkError(e)) {
+        setOffline(true)
+        const snap = readJSON<Loaded | null>(SNAP_KEY, null)
+        setLoaded((cur) => (cur === undefined ? snap ?? undefined : cur))
+        if (!snap) setError("You're offline and nothing is saved on this phone yet.")
+      } else setError(errMsg(e))
     }
   }, [])
 
+  const flush = useCallback(async () => {
+    if (flushing.current || queueRef.current.length === 0 || !navigator.onLine) return
+    flushing.current = true
+    try {
+      for (const item of [...queueRef.current]) {
+        const { error } = await supabase.from('transactions').upsert(item, { onConflict: 'id', ignoreDuplicates: true })
+        if (error) {
+          if (!isNetworkError(error)) setSyncError(error.message)
+          break
+        }
+        setSyncError(null)
+        persistQueue(queueRef.current.filter((q) => q.id !== item.id))
+      }
+    } finally {
+      flushing.current = false
+    }
+    await reload()
+  }, [persistQueue, reload])
+
   useEffect(() => {
-    void reload()
-  }, [reload])
+    void reload().then(flush)
+  }, [reload, flush])
+
+  // Keep both phones in step: refetch when the app comes back or the network returns.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === 'hidden') return
+      void flush().then(reload)
+    }
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('online', refresh)
+    return () => {
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('online', refresh)
+    }
+  }, [flush, reload])
+
+  // Live updates from the other phone. Deletes cannot be filtered, so no filter is used.
+  const hasData = !!loaded
+  useEffect(() => {
+    if (!hasData) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const bump = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => void reload(), 400)
+    }
+    let ch = supabase.channel('household-sync')
+    for (const table of ['transactions', 'categories', 'people', 'income_sources', 'budgets', 'households']) {
+      ch = ch.on('postgres_changes', { event: '*', schema: 'public', table }, bump)
+    }
+    ch.subscribe()
+    return () => {
+      clearTimeout(timer)
+      void supabase.removeChannel(ch)
+    }
+  }, [hasData, reload])
+
+  const addTx = useCallback(async (input: TxInput): Promise<MutationResult> => {
+    const row = { ...input, id: crypto.randomUUID() }
+    if (navigator.onLine) {
+      const { error } = await supabase.from('transactions').insert(row)
+      if (!error) {
+        await reload()
+        return {}
+      }
+      if (!isNetworkError(error)) return { error: error.message }
+    }
+    persistQueue([...queueRef.current, row])
+    return { queued: true }
+  }, [persistQueue, reload])
+
+  const updateTx = useCallback(async (id: string, input: TxInput): Promise<MutationResult> => {
+    if (queueRef.current.some((q) => q.id === id)) {
+      persistQueue(queueRef.current.map((q) => (q.id === id ? { ...input, id } : q)))
+      return { queued: true }
+    }
+    const { error } = await supabase.from('transactions').update(input).eq('id', id)
+    if (error) return { error: isNetworkError(error) ? "You're offline. Editing needs a connection." : error.message }
+    await reload()
+    return {}
+  }, [persistQueue, reload])
+
+  const deleteTx = useCallback(async (id: string): Promise<MutationResult> => {
+    if (queueRef.current.some((q) => q.id === id)) {
+      persistQueue(queueRef.current.filter((q) => q.id !== id))
+      return {}
+    }
+    const { error } = await supabase.from('transactions').delete().eq('id', id)
+    if (error) return { error: isNetworkError(error) ? "You're offline. Deleting needs a connection." : error.message }
+    await reload()
+    return {}
+  }, [persistQueue, reload])
 
   const value = useMemo<DataState | null>(() => {
     if (!loaded) return null
+    const serverIds = new Set(loaded.transactions.map((t) => t.id))
+    const waiting = queue.filter((q) => q.id && !serverIds.has(q.id))
+    const pending = waiting.map((q) => ({ ...q, id: q.id as string, created_at: new Date().toISOString() }) as Transaction)
+    const transactions = [...pending, ...loaded.transactions].sort((a, b) => b.date.localeCompare(a.date))
     return {
       ...loaded,
+      transactions,
       catMap: new Map(loaded.categories.map((c) => [c.id, c])),
       personMap: new Map(loaded.people.map((p) => [p.id, p])),
       srcMap: new Map(loaded.incomeSources.map((s) => [s.id, s])),
+      budgetMap: new Map(loaded.budgets.map((b) => [b.category_id, b.monthly_amount])),
+      pendingIds: new Set(waiting.map((q) => q.id as string)),
+      offline,
+      syncError,
       reload,
+      flush,
+      addTx,
+      updateTx,
+      deleteTx,
     }
-  }, [loaded, reload])
+  }, [loaded, queue, offline, syncError, reload, flush, addTx, updateTx, deleteTx])
 
-  if (error) {
+  if (error && !loaded) {
     return (
       <div className="center-msg">
         <p>Couldn't load your data.</p>

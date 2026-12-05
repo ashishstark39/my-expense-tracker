@@ -32,7 +32,7 @@ No personal data lives in this repo. All data is in Supabase, protected by Row L
 9. Run `supabase/grant-service-role.sql` so the push function can read the tables.
 10. `npm run dev` and open the printed address.
 
-For an existing database, the one-off files in `supabase/` (`add-budgets.sql`, `update-categories.sql`, `reorder-categories.sql`, `add-other-category.sql`, `grant-service-role.sql`) are already applied and should not be run again.
+For an existing database, the one-off files in `supabase/` (`add-budgets.sql`, `update-categories.sql`, `reorder-categories.sql`, `add-other-category.sql`, `add-bills-category.sql`, `grant-service-role.sql`) are already applied and should not be run again.
 
 ## Push notifications
 

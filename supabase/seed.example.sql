@@ -38,9 +38,10 @@ begin
     (hid, 'Shopping common',             'expense',    '#378ADD', 'shopping-bag', 5),
     (hid, 'Ashish Personal',             'expense',    '#888780', 'user',         6),
     (hid, 'Couple',                      'expense',    '#D4537E', 'heart',        7),
-    (hid, 'Other',                       'expense',    '#5F5E5A', 'tag',          8),
-    (hid, 'Investment',                  'investment', '#1D9E75', 'trending-up',  9),
-    (hid, 'Savings',                     'savings',    '#639922', 'pig-money',    10);
+    (hid, 'Bills',                       'expense',    '#2A9D8F', 'bolt',         8),
+    (hid, 'Other',                       'expense',    '#5F5E5A', 'tag',          9),
+    (hid, 'Investment',                  'investment', '#1D9E75', 'trending-up',  10),
+    (hid, 'Savings',                     'savings',    '#639922', 'pig-money',    11);
 
   insert into public.income_sources (household_id, name, person_id, expected_day, is_variable) values
     (hid, 'Ashish salary',     p_ashish,  5,    false),

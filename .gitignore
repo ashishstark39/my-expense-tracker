@@ -4,3 +4,5 @@ dist
 !.env.example
 supabase/seed.local.sql
 .DS_Store
+
+supabase/*.local.*

@@ -4,10 +4,10 @@ set sort_order = v.o
 from (values
   ('Family household', 0),
   ('Blinkit', 1),
-  ('Couple household', 2),
+  ('Aayushi Personal', 2),
   ('Food (delivery and dining)', 3),
-  ('Shopping common', 4),
-  ('Aayushi Personal', 5),
+  ('Couple household', 4),
+  ('Shopping common', 5),
   ('Ashish Personal', 6),
   ('Couple', 7),
   ('Investment', 8),

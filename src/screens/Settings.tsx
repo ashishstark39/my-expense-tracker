@@ -1,10 +1,11 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { IconArrowDown, IconArrowLeft, IconArrowUp, IconPencil, IconPlus } from '@tabler/icons-react'
 import { supabase } from '../supabase'
 import { useData } from '../data'
 import { ICONS, iconFor } from '../lib/icons'
 import { parseCsv, toCsv } from '../lib/csv'
+import { disablePush, enablePush, getSubscription, pushSupported, sendTestPush } from '../lib/push'
 import { todayISO } from '../lib/periods'
 import type { Category, CategoryKind, IncomeSource, Person } from '../types'
 
@@ -57,6 +58,11 @@ export default function Settings() {
   const [editPerson, setEditPerson] = useState<Partial<Person> | null>(null)
   const [editSrc, setEditSrc] = useState<Partial<IncomeSource> | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const [pushOn, setPushOn] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    if (pushSupported()) getSubscription().then((s) => setPushOn(!!s)).catch(() => setPushOn(false))
+  }, [])
 
   async function run(p: PromiseLike<{ error: Err }>): Promise<boolean> {
     setError(null)
@@ -121,26 +127,27 @@ export default function Settings() {
     if (ok) setEditSrc(null)
   }
 
-  async function sampleNotification() {
+  async function turnOnPush() {
     setError(null)
     setInfo(null)
-    if (!('Notification' in window) || !('serviceWorker' in navigator)) {
-      return setError('Notifications work only in the installed app. Open it from the Home Screen icon.')
-    }
-    let perm = Notification.permission
-    if (perm === 'default') perm = await Notification.requestPermission()
-    if (perm !== 'granted') {
-      return setError('Notifications are blocked. Allow them in iPhone Settings, Notifications, Expenses.')
-    }
-    const reg = await navigator.serviceWorker.ready
-    const icon = `${import.meta.env.BASE_URL}pwa-192x192.png`
-    await reg.showNotification(`${people[1]?.name ?? 'Your partner'} added ₹640`, {
-      body: 'Blinkit · Shared · Groceries',
-      icon,
-      badge: icon,
-      tag: 'sample',
-    })
-    setInfo('Sample sent. Lock your phone or go to Home to see it.')
+    const err = await enablePush(household.id)
+    if (err) return setError(err)
+    setPushOn(true)
+    setInfo('Notifications are on for this phone.')
+  }
+
+  async function turnOffPush() {
+    await disablePush()
+    setPushOn(false)
+    setInfo('Notifications are off for this phone.')
+  }
+
+  async function testPush() {
+    setError(null)
+    setInfo(null)
+    const err = await sendTestPush()
+    if (err) return setError(`Couldn't send the test: ${err}`)
+    setInfo('Test sent. Lock your phone or go to Home to see it.')
   }
 
   function exportCsv() {
@@ -317,8 +324,21 @@ export default function Settings() {
       </Section>
 
       <Section title="Notifications">
-        <p className="muted small">Preview how a notification looks on this phone. This one is local, nothing is sent to a server.</p>
-        <button className="btn full" style={{ marginTop: 8 }} onClick={() => void sampleNotification()}>Send sample notification</button>
+        {!pushSupported() ? (
+          <p className="muted small">Notifications work in the installed app. On iPhone, open this from the Home Screen icon (iOS 16.4 or newer).</p>
+        ) : (
+          <>
+            <p className="muted small">You'll get: your partner's new entries, budget alerts at 80% and 100%, a 9 pm reminder if nothing was logged today, salary day reminders, and a nudge to invest an incentive.</p>
+            {pushOn ? (
+              <div className="btn-row">
+                <button className="btn" onClick={() => void testPush()}>Send test</button>
+                <button className="btn ghost" onClick={() => void turnOffPush()}>Turn off</button>
+              </div>
+            ) : (
+              <button className="btn primary full" style={{ marginTop: 8 }} disabled={pushOn === null} onClick={() => void turnOnPush()}>Turn on notifications</button>
+            )}
+          </>
+        )}
       </Section>
 
       <Section title="Data">

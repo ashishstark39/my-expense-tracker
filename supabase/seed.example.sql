@@ -32,14 +32,15 @@ begin
   insert into public.categories (household_id, name, kind, color, icon, sort_order) values
     (hid, 'Family household',            'expense',    '#534AB7', 'home',         0),
     (hid, 'Blinkit',                     'expense',    '#EF9F27', 'basket',       1),
-    (hid, 'Couple household',            'expense',    '#993556', 'home',         2),
+    (hid, 'Aayushi Personal',            'expense',    '#7F77DD', 'user',         2),
     (hid, 'Food (delivery and dining)',  'expense',    '#D85A30', 'motorbike',    3),
-    (hid, 'Shopping common',             'expense',    '#378ADD', 'shopping-bag', 4),
-    (hid, 'Aayushi Personal',            'expense',    '#7F77DD', 'user',         5),
+    (hid, 'Couple household',            'expense',    '#993556', 'home',         4),
+    (hid, 'Shopping common',             'expense',    '#378ADD', 'shopping-bag', 5),
     (hid, 'Ashish Personal',             'expense',    '#888780', 'user',         6),
     (hid, 'Couple',                      'expense',    '#D4537E', 'heart',        7),
-    (hid, 'Investment',                  'investment', '#1D9E75', 'trending-up',  8),
-    (hid, 'Savings',                     'savings',    '#639922', 'pig-money',    9);
+    (hid, 'Other',                       'expense',    '#5F5E5A', 'tag',          8),
+    (hid, 'Investment',                  'investment', '#1D9E75', 'trending-up',  9),
+    (hid, 'Savings',                     'savings',    '#639922', 'pig-money',    10);
 
   insert into public.income_sources (household_id, name, person_id, expected_day, is_variable) values
     (hid, 'Ashish salary',     p_ashish,  5,    false),

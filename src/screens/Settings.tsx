@@ -147,7 +147,7 @@ export default function Settings() {
     setInfo(null)
     const err = await sendTestPush()
     if (err) return setError(`Couldn't send the test: ${err}`)
-    setInfo('Test sent. Lock your phone or go to Home to see it.')
+    setInfo('Test scheduled. Lock your phone now. It arrives in about 10 seconds.')
   }
 
   function exportCsv() {
@@ -331,7 +331,7 @@ export default function Settings() {
             <p className="muted small">You'll get: your partner's new entries, budget alerts at 80% and 100%, a 9 pm reminder if nothing was logged today, salary day reminders, and a nudge to invest an incentive.</p>
             {pushOn ? (
               <div className="btn-row">
-                <button className="btn" onClick={() => void testPush()}>Send test</button>
+                <button className="btn" onClick={() => void testPush()}>Send test in 10 s</button>
                 <button className="btn ghost" onClick={() => void turnOffPush()}>Turn off</button>
               </div>
             ) : (

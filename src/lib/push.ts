@@ -38,7 +38,7 @@ export async function disablePush(): Promise<void> {
 }
 
 export async function sendTestPush(): Promise<string | null> {
-  const { error } = await supabase.functions.invoke('send-push', { body: { type: 'test' } })
+  const { error } = await supabase.functions.invoke('send-push', { body: { type: 'test', delay: 10 } })
   if (!error) return null
   try {
     const body = await (error as unknown as { context: Response }).context.json()

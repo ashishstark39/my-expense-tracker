@@ -9,6 +9,8 @@ const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SE
 webpush.setVapidDetails(Deno.env.get('VAPID_SUBJECT')!, Deno.env.get('VAPID_PUBLIC_KEY')!, Deno.env.get('VAPID_PRIVATE_KEY')!)
 const SECRET = Deno.env.get('PUSH_SECRET')!
 
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void }
+
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-push-secret',
@@ -151,7 +153,14 @@ Deno.serve(async (req) => {
       if (!data.user) return json({ error: 'Not signed in' }, 401)
       const { data: subs } = await db.from('push_subscriptions').select('*').eq('user_id', data.user.id)
       if (!subs?.length) return json({ error: 'No subscription for this account. Turn notifications on first.' }, 400)
-      const results = await send(subs as Sub[], { title: 'Notifications are on', body: 'You will get alerts like this one.', tag: 'test' })
+      const msg = { title: 'Notifications are on', body: 'You will get alerts like this one.', tag: 'test' }
+      // iPhone hides notifications while the app is open, so allow a delay to lock the phone first.
+      const delay = Math.min(Math.max(Number(body.delay) || 0, 0), 60)
+      if (delay > 0) {
+        EdgeRuntime.waitUntil(new Promise((r) => setTimeout(r, delay * 1000)).then(() => send(subs as Sub[], msg)))
+        return json({ ok: true, scheduled: delay })
+      }
+      const results = await send(subs as Sub[], msg)
       const failed = results.find((r) => !r.ok)
       if (failed) return json({ error: `Push service refused it (${failed.status ?? 'no status'}): ${failed.message}` }, 502)
       return json({ ok: true, sent: results.length })

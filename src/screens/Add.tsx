@@ -27,7 +27,8 @@ export default function Add() {
   const [amount, setAmount] = useState(editing ? String(editing.amount) : '')
   const [catId, setCatId] = useState<string | null>(editing?.category_id ?? getPref('et.lastCat'))
   const [srcId, setSrcId] = useState<string | null>(editing?.income_source_id ?? null)
-  const [paidBy, setPaidBy] = useState<string | null>(editing ? editing.paid_by_person_id : getPref('et.lastPaid') || null)
+  // undefined = not chosen yet, null = Shared
+  const [paidBy, setPaidBy] = useState<string | null | undefined>(editing ? editing.paid_by_person_id : undefined)
   const [date, setDate] = useState(editing?.date ?? todayISO())
   const [note, setNote] = useState(editing?.note ?? '')
   const [busy, setBusy] = useState(false)
@@ -53,7 +54,10 @@ export default function Add() {
   const cats = categories.filter((c) => !c.archived || c.id === editing?.category_id)
   const sources = incomeSources
   const value = Number(amount || '0')
-  const ready = value > 0 && note.trim().length > 0 && (type === 'expense' ? !!catId && cats.some((c) => c.id === catId) : !!srcId)
+  const ready =
+    value > 0 &&
+    note.trim().length > 0 &&
+    (type === 'expense' ? !!catId && cats.some((c) => c.id === catId) && paidBy !== undefined : !!srcId)
 
   function press(k: string) {
     setAmount((s) => {
@@ -77,7 +81,7 @@ export default function Add() {
       date,
       category_id: type === 'expense' ? catId : null,
       income_source_id: type === 'credit' ? srcId : null,
-      paid_by_person_id: type === 'expense' ? paidBy : null,
+      paid_by_person_id: type === 'expense' ? paidBy ?? null : null,
       note: note.trim() || null,
     }
     const res = editing ? await updateTx(editing.id, row) : await addTx(row)
@@ -87,7 +91,6 @@ export default function Add() {
       return
     }
     if (type === 'expense' && catId) setPref('et.lastCat', catId)
-    if (type === 'expense') setPref('et.lastPaid', paidBy)
     nav('/')
   }
 
@@ -140,7 +143,7 @@ export default function Add() {
 
       {type === 'expense' && (
         <div className="chips" role="group" aria-label="Paid by">
-          <span className="chips-label">Paid by</span>
+          <span className="chips-label">Paid by (required)</span>
           {people.map((p) => (
             <button key={p.id} className={`chip ${paidBy === p.id ? 'on' : ''}`} style={paidBy === p.id ? { background: p.color, borderColor: p.color, color: '#fff' } : undefined} onClick={() => setPaidBy(p.id)}>{p.name}</button>
           ))}

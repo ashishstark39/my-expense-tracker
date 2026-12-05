@@ -121,6 +121,28 @@ export default function Settings() {
     if (ok) setEditSrc(null)
   }
 
+  async function sampleNotification() {
+    setError(null)
+    setInfo(null)
+    if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+      return setError('Notifications work only in the installed app. Open it from the Home Screen icon.')
+    }
+    let perm = Notification.permission
+    if (perm === 'default') perm = await Notification.requestPermission()
+    if (perm !== 'granted') {
+      return setError('Notifications are blocked. Allow them in iPhone Settings, Notifications, Expenses.')
+    }
+    const reg = await navigator.serviceWorker.ready
+    const icon = `${import.meta.env.BASE_URL}pwa-192x192.png`
+    await reg.showNotification(`${people[1]?.name ?? 'Your partner'} added ₹640`, {
+      body: 'Blinkit · Shared · Groceries',
+      icon,
+      badge: icon,
+      tag: 'sample',
+    })
+    setInfo('Sample sent. Lock your phone or go to Home to see it.')
+  }
+
   function exportCsv() {
     const rows = transactions
       .slice()
@@ -292,6 +314,11 @@ export default function Settings() {
             <div className="btn-row"><button className="btn ghost" onClick={() => setEditSrc(null)}>Cancel</button><button className="btn primary" onClick={() => void saveSrc()}>Save</button></div>
           </div>
         )}
+      </Section>
+
+      <Section title="Notifications">
+        <p className="muted small">Preview how a notification looks on this phone. This one is local, nothing is sent to a server.</p>
+        <button className="btn full" style={{ marginTop: 8 }} onClick={() => void sampleNotification()}>Send sample notification</button>
       </Section>
 
       <Section title="Data">

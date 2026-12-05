@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { IconArrowLeft, IconBackspace, IconTrash } from '@tabler/icons-react'
 import { useData } from '../data'
@@ -31,7 +31,15 @@ export default function Add() {
   const [date, setDate] = useState(editing?.date ?? todayISO())
   const [note, setNote] = useState(editing?.note ?? '')
   const [busy, setBusy] = useState(false)
+  const [expanded, setExpanded] = useState(!!editing)
+  const [overflowing, setOverflowing] = useState(false)
+  const chipsRef = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(null)
+
+  useLayoutEffect(() => {
+    const el = chipsRef.current
+    if (el && !expanded) setOverflowing(el.scrollHeight > el.clientHeight + 1)
+  }, [expanded, type, categories.length])
 
   if (id && !editing) {
     return (
@@ -45,7 +53,7 @@ export default function Add() {
   const cats = categories.filter((c) => !c.archived || c.id === editing?.category_id)
   const sources = incomeSources
   const value = Number(amount || '0')
-  const ready = value > 0 && (type === 'expense' ? !!catId && cats.some((c) => c.id === catId) : !!srcId)
+  const ready = value > 0 && note.trim().length > 0 && (type === 'expense' ? !!catId && cats.some((c) => c.id === catId) : !!srcId)
 
   function press(k: string) {
     setAmount((s) => {
@@ -111,7 +119,7 @@ export default function Add() {
       />
       <div className="amount" aria-live="polite"><span>₹</span>{display(amount)}</div>
 
-      <div className="chips" role="group" aria-label={type === 'expense' ? 'Category' : 'Income source'}>
+      <div ref={chipsRef} className={`chips ${type === 'expense' && !expanded ? 'collapsed' : ''}`} role="group" aria-label={type === 'expense' ? 'Category' : 'Income source'}>
         {type === 'expense'
           ? cats.map((c) => {
               const Icon = iconFor(c.icon)
@@ -126,6 +134,10 @@ export default function Add() {
             ))}
       </div>
 
+      {type === 'expense' && (overflowing || expanded) && (
+        <button type="button" className="more-btn" onClick={() => setExpanded((v) => !v)}>{expanded ? 'Show fewer' : 'More categories'}</button>
+      )}
+
       {type === 'expense' && (
         <div className="chips" role="group" aria-label="Paid by">
           <span className="chips-label">Paid by</span>
@@ -138,7 +150,7 @@ export default function Add() {
 
       <div className="meta-row">
         <input type="date" aria-label="Date" value={date} onChange={(e) => setDate(e.target.value)} />
-        <input type="text" aria-label="Note" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+        <input type="text" aria-label="Note" placeholder="Note (required)" required value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
 
       <div className="keypad">

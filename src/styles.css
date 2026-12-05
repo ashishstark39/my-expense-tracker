@@ -134,7 +134,10 @@ button { cursor: pointer; }
 .tile b { font-size: 20px; font-weight: 600; }
 .tile.green { background: var(--green-bg); }
 .tile.green small, .tile.green b { color: var(--green); }
-.tile.red b { color: var(--red); }
+.tile.red { background: var(--red-bg); }
+.tile.red small, .tile.red b { color: var(--red); }
+.tile.amber { background: var(--amber-bg); }
+.tile.amber small, .tile.amber b { color: var(--amber); }
 
 .donut-wrap { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
 .donut { position: relative; width: 150px; height: 150px; flex: none; }
@@ -247,3 +250,7 @@ button { cursor: pointer; }
 .progress i.bud-fill-ok { background: var(--green); }
 .progress i.bud-fill-near { background: #ba7517; }
 .progress i.bud-fill-over { background: var(--red); }
+
+/* Category chips with More */
+.chips.collapsed { max-height: 136px; overflow: hidden; }
+.more-btn { align-self: flex-start; border: none; background: transparent; color: var(--accent); font-weight: 500; min-height: 40px; padding: 0 4px; }

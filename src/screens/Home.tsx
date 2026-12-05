@@ -12,7 +12,7 @@ import { GRAN_OPTIONS, Segmented } from '../components/Segmented'
 import { PeriodNav } from '../components/PeriodNav'
 import { TxRow } from '../components/TxRow'
 
-function Tile({ label, value, tone, sub }: { label: string; value: string; tone?: 'green' | 'red'; sub?: string }) {
+function Tile({ label, value, tone, sub }: { label: string; value: string; tone?: 'green' | 'red' | 'amber'; sub?: string }) {
   return (
     <div className={`tile ${tone ?? ''}`}>
       <small>{label}</small>
@@ -46,6 +46,9 @@ export default function Home() {
       })
       .sort((a, b) => b.spent / b.limit - a.spent / a.limit)
   }, [gran, byCat, categories, budgetMap])
+
+  const leftShare = sum.income > 0 ? sum.left / sum.income : null
+  const leftTone = leftShare === null ? undefined : leftShare < 0.1 ? 'red' : leftShare < 0.25 ? 'amber' : 'green'
 
   const daysElapsed = useMemo(() => {
     const t = todayISO()
@@ -88,7 +91,7 @@ export default function Home() {
             <Tile label="Income" value={fmt(sum.income)} />
             <Tile label="Spent" value={fmt(sum.spent)} />
             <Tile label="Invested + saved" value={fmt(sum.kept)} tone="green" />
-            <Tile label="Left" value={fmt(sum.left)} tone={sum.left < 0 ? 'red' : undefined} />
+            <Tile label="Left" value={fmt(sum.left)} tone={leftTone} />
           </>
         )}
       </div>

@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react'
+import { HashRouter, Route, Routes } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import { DataProvider } from './data'
 import Login from './screens/Login'
+import Home from './screens/Home'
+import Add from './screens/Add'
+import { TabBar } from './components/TabBar'
+
+const Soon = () => <div className="page muted">Coming soon</div>
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
@@ -18,10 +24,17 @@ export default function App() {
 
   return (
     <DataProvider>
-      <div className="center-msg">
-        <p>Signed in.</p>
-        <button className="btn ghost" onClick={() => void supabase.auth.signOut()}>Log out</button>
-      </div>
+      <HashRouter>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/add" element={<Add />} />
+          <Route path="/edit/:id" element={<Add />} />
+          <Route path="/trends" element={<Soon />} />
+          <Route path="/tips" element={<Soon />} />
+          <Route path="/settings" element={<Soon />} />
+        </Routes>
+        <TabBar />
+      </HashRouter>
     </DataProvider>
   )
 }

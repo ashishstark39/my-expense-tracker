@@ -1,0 +1,90 @@
+:root {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --tile: #f3f3f1;
+  --text: #1a1a1a;
+  --muted: #6b6b68;
+  --border: rgba(0, 0, 0, 0.14);
+  --accent: #185fa5;
+  --accent-bg: #e6f1fb;
+  --green: #0f6e56;
+  --green-bg: #e1f5ee;
+  --red: #a32d2d;
+  --red-bg: #fcebeb;
+  --amber: #854f0b;
+  --amber-bg: #faeeda;
+  --primary: #1a1a1a;
+  --on-primary: #ffffff;
+  --radius: 12px;
+  --tabbar-h: 58px;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111111;
+    --surface: #1b1b1b;
+    --tile: #232323;
+    --text: #efefed;
+    --muted: #a0a09b;
+    --border: rgba(255, 255, 255, 0.16);
+    --accent: #85b7eb;
+    --accent-bg: #0c447c;
+    --green: #5dcaa5;
+    --green-bg: #04342c;
+    --red: #f09595;
+    --red-bg: #501313;
+    --amber: #fac775;
+    --amber-bg: #412402;
+    --primary: #efefed;
+    --on-primary: #111111;
+  }
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+}
+h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+h2 { font-size: 16px; font-weight: 600; margin: 0; }
+p { margin: 0 0 8px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.error { color: var(--red); font-size: 13px; }
+
+.center-msg {
+  min-height: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; padding: 24px; text-align: center;
+}
+
+.login {
+  max-width: 380px; margin: 0 auto; min-height: 100%;
+  display: flex; flex-direction: column; justify-content: center; gap: 12px;
+  padding: calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+}
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.field input, .field select, .field textarea {
+  height: 48px; padding: 0 12px; border-radius: var(--radius);
+  border: 0.5px solid var(--border); background: var(--surface); color: var(--text); font-size: 16px;
+}
+.field textarea { height: auto; padding: 10px 12px; }
+
+.btn {
+  height: 48px; padding: 0 16px; border-radius: var(--radius);
+  border: 0.5px solid var(--border); background: var(--surface); font-weight: 500;
+}
+.btn.primary { background: var(--primary); color: var(--on-primary); border-color: transparent; }
+.btn.ghost { background: transparent; }
+.btn.danger { color: var(--red); }
+.btn:disabled { opacity: 0.5; }

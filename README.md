@@ -32,7 +32,7 @@ No personal data lives in this repo. All data is in Supabase, protected by Row L
 9. Run `supabase/grant-service-role.sql` so the push function can read the tables.
 10. `npm run dev` and open the printed address.
 
-For an existing database, the one-off files in `supabase/` (`add-budgets.sql`, `update-categories.sql`, `reorder-categories.sql`, `add-other-category.sql`, `add-bills-category.sql`, `grant-service-role.sql`) are already applied and should not be run again.
+For an existing database, the one-off files in `supabase/` (`add-budgets.sql`, `update-categories.sql`, `reorder-categories.sql`, `add-other-category.sql`, `add-bills-category.sql`, `add-delete-push.sql`, `grant-service-role.sql`) are already applied and should not be run again.
 
 ## Push notifications
 
@@ -54,7 +54,7 @@ Web push needs a small server, which here is a Supabase Edge Function (`supabase
 
 Notes:
 
-- Alerts: partner's new entry, budget at 80% and 100%, a 9 pm IST reminder if nothing was logged, a 10 am IST salary day reminder, and an incentive that is still uninvested after 7 days.
+- Alerts: partner's new entry or deleted entry, budget at 80% and 100%, a 9 pm IST reminder if nothing was logged, a 10 am IST salary day reminder, and an incentive that is still uninvested after 7 days.
 - `--no-verify-jwt` is intentional. The function rejects any call without the `PUSH_SECRET` header, except the in-app test, which needs a signed-in user.
 - Redeploy the function after editing `supabase/functions/send-push/index.ts`.
 

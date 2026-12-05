@@ -70,6 +70,22 @@ drop trigger if exists transactions_push on public.transactions;
 create trigger transactions_push after insert on public.transactions
   for each row execute function private.on_transaction_insert();
 
+create or replace function private.on_transaction_delete()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform private.notify_push(jsonb_build_object('type', 'tx_deleted', 'actor', auth.uid(), 'tx', to_jsonb(old)));
+  return old;
+end;
+$$;
+
+drop trigger if exists transactions_push_delete on public.transactions;
+create trigger transactions_push_delete after delete on public.transactions
+  for each row execute function private.on_transaction_delete();
+
 -- 9 pm IST evening reminder and 10 am IST salary / incentive check (cron runs in UTC).
 select cron.schedule('push-evening', '30 15 * * *', $$select private.notify_push('{"type":"evening"}'::jsonb)$$);
 select cron.schedule('push-morning', '30 4 * * *', $$select private.notify_push('{"type":"morning"}'::jsonb)$$);

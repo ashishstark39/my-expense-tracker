@@ -97,6 +97,21 @@ async function onTransaction(id: string) {
   }
 }
 
+// Tell the other person when an entry is deleted. `tx` is the deleted row.
+async function onDeleted(actor: string | null, tx: Record<string, unknown>) {
+  const [cat, src, person] = await Promise.all([
+    tx.category_id ? db.from('categories').select('name').eq('id', tx.category_id as string).maybeSingle() : null,
+    tx.income_source_id ? db.from('income_sources').select('name').eq('id', tx.income_source_id as string).maybeSingle() : null,
+    tx.paid_by_person_id ? db.from('people').select('name').eq('id', tx.paid_by_person_id as string).maybeSingle() : null,
+  ])
+  const others = await subsFor(String(tx.household_id), actor)
+  await send(others, {
+    title: `${inr(Number(tx.amount))} entry deleted`,
+    body: [tx.type === 'credit' ? src?.data?.name : cat?.data?.name, person?.data?.name, tx.note as string | null].filter(Boolean).join(' · '),
+    tag: `del-${tx.id}`,
+  })
+}
+
 async function households(): Promise<string[]> {
   const { data } = await db.from('push_subscriptions').select('household_id')
   return [...new Set((data ?? []).map((r) => r.household_id as string))]
@@ -175,6 +190,7 @@ Deno.serve(async (req) => {
 
     if (!trusted) return json({ error: 'Unauthorized' }, 401)
     if (body.type === 'tx' && body.id) await onTransaction(String(body.id))
+    else if (body.type === 'tx_deleted' && body.tx) await onDeleted(body.actor ?? null, body.tx)
     else if (body.type === 'evening') await evening()
     else if (body.type === 'morning') await morning()
     else return json({ error: 'Unknown type' }, 400)

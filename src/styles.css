@@ -207,3 +207,21 @@ button { cursor: pointer; }
 .tip.warn h2 { color: var(--amber); }
 .tip.good { background: var(--green-bg); border-color: transparent; }
 .tip.good h2 { color: var(--green); }
+
+/* Settings */
+.form { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.srow { display: flex; align-items: center; gap: 8px; min-height: 52px; border-top: 0.5px solid var(--border); }
+.srow:first-of-type { border-top: none; }
+.srow.archived { opacity: 0.5; }
+.srow-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.editor { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; padding-top: 12px; border-top: 0.5px solid var(--border); }
+.swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+.swatches button { width: 32px; height: 32px; border-radius: 50%; border: 2px solid transparent; }
+.swatches button.on { border-color: var(--text); }
+.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
+.icon-grid button { height: 44px; border-radius: 10px; border: 0.5px solid var(--border); background: var(--surface); display: flex; align-items: center; justify-content: center; }
+.icon-grid button.on { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+.check { display: flex; align-items: center; gap: 8px; font-size: 14px; min-height: 44px; }
+.check input { width: 20px; height: 20px; }
+.btn-row { display: flex; gap: 8px; margin-top: 8px; }
+.btn-row .btn { flex: 1; }

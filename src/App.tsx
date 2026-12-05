@@ -8,9 +8,8 @@ import Home from './screens/Home'
 import Add from './screens/Add'
 import Trends from './screens/Trends'
 import Tips from './screens/Tips'
+import Settings from './screens/Settings'
 import { TabBar } from './components/TabBar'
-
-const Soon = () => <div className="page muted">Coming soon</div>
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
@@ -33,7 +32,7 @@ export default function App() {
           <Route path="/edit/:id" element={<Add />} />
           <Route path="/trends" element={<Trends />} />
           <Route path="/tips" element={<Tips />} />
-          <Route path="/settings" element={<Soon />} />
+          <Route path="/settings" element={<Settings />} />
         </Routes>
         <TabBar />
       </HashRouter>

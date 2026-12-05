@@ -57,7 +57,7 @@ export default function Trends() {
     return [...m.entries()]
       .map(([k, amount]) => ({
         key: k,
-        name: k === 'shared' ? 'Shared' : personMap.get(k)?.name ?? 'Unknown',
+        name: k === 'shared' ? 'Not set' : personMap.get(k)?.name ?? 'Unknown',
         color: k === 'shared' ? SHARED_COLOR : personMap.get(k)?.color ?? SHARED_COLOR,
         amount,
       }))

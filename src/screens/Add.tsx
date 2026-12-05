@@ -27,8 +27,7 @@ export default function Add() {
   const [amount, setAmount] = useState(editing ? String(editing.amount) : '')
   const [catId, setCatId] = useState<string | null>(editing?.category_id ?? getPref('et.lastCat'))
   const [srcId, setSrcId] = useState<string | null>(editing?.income_source_id ?? null)
-  // undefined = not chosen yet, null = Shared
-  const [paidBy, setPaidBy] = useState<string | null | undefined>(editing ? editing.paid_by_person_id : undefined)
+  const [paidBy, setPaidBy] = useState<string | null>(editing?.paid_by_person_id ?? null)
   const [date, setDate] = useState(editing?.date ?? todayISO())
   const [note, setNote] = useState(editing?.note ?? '')
   const [busy, setBusy] = useState(false)
@@ -57,7 +56,7 @@ export default function Add() {
   const ready =
     value > 0 &&
     note.trim().length > 0 &&
-    (type === 'expense' ? !!catId && cats.some((c) => c.id === catId) && paidBy !== undefined : !!srcId)
+    (type === 'expense' ? !!catId && cats.some((c) => c.id === catId) && paidBy !== null : !!srcId)
 
   function press(k: string) {
     setAmount((s) => {
@@ -81,7 +80,7 @@ export default function Add() {
       date,
       category_id: type === 'expense' ? catId : null,
       income_source_id: type === 'credit' ? srcId : null,
-      paid_by_person_id: type === 'expense' ? paidBy ?? null : null,
+      paid_by_person_id: type === 'expense' ? paidBy : null,
       note: note.trim() || null,
     }
     const res = editing ? await updateTx(editing.id, row) : await addTx(row)
@@ -147,7 +146,6 @@ export default function Add() {
           {people.map((p) => (
             <button key={p.id} className={`chip ${paidBy === p.id ? 'on' : ''}`} style={paidBy === p.id ? { background: p.color, borderColor: p.color, color: '#fff' } : undefined} onClick={() => setPaidBy(p.id)}>{p.name}</button>
           ))}
-          <button className={`chip ${paidBy === null ? 'on' : ''}`} onClick={() => setPaidBy(null)}>Shared</button>
         </div>
       )}
 

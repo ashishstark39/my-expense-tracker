@@ -25,7 +25,7 @@ export default function Search() {
         t.note,
         t.category_id ? catMap.get(t.category_id)?.name : null,
         t.income_source_id ? srcMap.get(t.income_source_id)?.name : null,
-        t.paid_by_person_id ? personMap.get(t.paid_by_person_id)?.name : t.type === 'expense' ? 'shared' : null,
+        t.paid_by_person_id ? personMap.get(t.paid_by_person_id)?.name : t.type === 'expense' ? 'not set' : null,
         t.date,
         String(t.amount),
       ].filter(Boolean).join(' ').toLowerCase()

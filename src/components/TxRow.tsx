@@ -11,7 +11,7 @@ export function TxRow({ tx, onClick }: { tx: Transaction; onClick: () => void })
   const title = isCredit ? src?.name ?? 'Credit' : cat?.name ?? 'Expense'
   const color = isCredit ? '#0F6E56' : cat?.color ?? '#888780'
   const Icon = isCredit ? iconFor('trending-up') : iconFor(cat?.icon ?? 'tag')
-  const who = isCredit ? null : tx.paid_by_person_id ? personMap.get(tx.paid_by_person_id)?.name ?? 'Shared' : 'Shared'
+  const who = isCredit ? null : tx.paid_by_person_id ? personMap.get(tx.paid_by_person_id)?.name ?? 'Not set' : 'Not set'
   const sub = [fmtDate(tx.date), who, tx.note, pendingIds.has(tx.id) ? 'Not synced yet' : null].filter(Boolean).join(' · ')
   return (
     <button className="tx" onClick={onClick}>

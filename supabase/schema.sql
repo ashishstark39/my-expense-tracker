@@ -135,3 +135,7 @@ begin
     end;
   end loop;
 end $$;
+
+-- The push edge function runs as service_role and needs table access.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on all tables in schema public to service_role;

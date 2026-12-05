@@ -73,3 +73,7 @@ create trigger transactions_push after insert on public.transactions
 -- 9 pm IST evening reminder and 10 am IST salary / incentive check (cron runs in UTC).
 select cron.schedule('push-evening', '30 15 * * *', $$select private.notify_push('{"type":"evening"}'::jsonb)$$);
 select cron.schedule('push-morning', '30 4 * * *', $$select private.notify_push('{"type":"morning"}'::jsonb)$$);
+
+-- The push edge function runs as service_role and needs table access.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on all tables in schema public to service_role;

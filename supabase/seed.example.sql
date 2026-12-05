@@ -30,13 +30,16 @@ begin
     values (hid, 'Aayushi', '#BA7517', 1) returning id into p_aayushi;
 
   insert into public.categories (household_id, name, kind, color, icon, sort_order) values
-    (hid, 'Family household', 'expense',    '#534AB7', 'home',         0),
-    (hid, 'Couple',           'expense',    '#D4537E', 'heart',        1),
-    (hid, 'Food delivery',    'expense',    '#D85A30', 'motorbike',    2),
-    (hid, 'Shopping',         'expense',    '#378ADD', 'shopping-bag', 3),
-    (hid, 'Personal',         'expense',    '#888780', 'user',         4),
-    (hid, 'Investment',       'investment', '#1D9E75', 'trending-up',  5),
-    (hid, 'Savings',          'savings',    '#639922', 'pig-money',    6);
+    (hid, 'Family household',            'expense',    '#534AB7', 'home',         0),
+    (hid, 'Couple',                      'expense',    '#D4537E', 'heart',        1),
+    (hid, 'Couple household',            'expense',    '#993556', 'home',         2),
+    (hid, 'Food (delivery and dining)',  'expense',    '#D85A30', 'motorbike',    3),
+    (hid, 'Blinkit delivery',            'expense',    '#EF9F27', 'basket',       4),
+    (hid, 'Shopping common',             'expense',    '#378ADD', 'shopping-bag', 5),
+    (hid, 'Ashish Personal',             'expense',    '#888780', 'user',         6),
+    (hid, 'Aayushi Personal',            'expense',    '#7F77DD', 'user',         7),
+    (hid, 'Investment',                  'investment', '#1D9E75', 'trending-up',  8),
+    (hid, 'Savings',                     'savings',    '#639922', 'pig-money',    9);
 
   insert into public.income_sources (household_id, name, person_id, expected_day, is_variable) values
     (hid, 'Ashish salary',     p_ashish,  5,    false),

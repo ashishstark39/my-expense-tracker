@@ -34,7 +34,7 @@ begin
     (hid, 'Couple',                      'expense',    '#D4537E', 'heart',        1),
     (hid, 'Couple household',            'expense',    '#993556', 'home',         2),
     (hid, 'Food (delivery and dining)',  'expense',    '#D85A30', 'motorbike',    3),
-    (hid, 'Blinkit delivery',            'expense',    '#EF9F27', 'basket',       4),
+    (hid, 'Blinkit',                    'expense',    '#EF9F27', 'basket',       4),
     (hid, 'Shopping common',             'expense',    '#378ADD', 'shopping-bag', 5),
     (hid, 'Ashish Personal',             'expense',    '#888780', 'user',         6),
     (hid, 'Aayushi Personal',            'expense',    '#7F77DD', 'user',         7),

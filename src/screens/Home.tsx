@@ -5,16 +5,16 @@ import { IconSearch, IconSettings, IconX } from '@tabler/icons-react'
 import '../components/chartSetup'
 import { useData } from '../data'
 import { usePeriod } from '../lib/usePeriod'
-import { inPeriod, spendByCategory, summarize } from '../lib/stats'
+import { balanceBefore, inPeriod, spendByCategory, summarize } from '../lib/stats'
 import { fmt, fmtPct } from '../lib/format'
 import { prevPeriod, todayISO } from '../lib/periods'
 import { GRAN_OPTIONS, Segmented } from '../components/Segmented'
 import { PeriodNav } from '../components/PeriodNav'
 import { TxRow } from '../components/TxRow'
 
-function Tile({ label, value, tone, sub }: { label: string; value: string; tone?: 'green' | 'red' | 'amber'; sub?: string }) {
+function Tile({ label, value, tone, sub, wide }: { label: string; value: string; tone?: 'green' | 'red' | 'amber'; sub?: string; wide?: boolean }) {
   return (
-    <div className={`tile ${tone ?? ''}`}>
+    <div className={`tile ${tone ?? ''} ${wide ? 'wide' : ''}`}>
       <small>{label}</small>
       <b>{value}</b>
       {sub && <small>{sub}</small>}
@@ -47,8 +47,12 @@ export default function Home() {
       .sort((a, b) => b.spent / b.limit - a.spent / a.limit)
   }, [gran, byCat, categories, budgetMap])
 
-  const leftShare = sum.income > 0 ? sum.left / sum.income : null
-  const leftTone = leftShare === null ? undefined : leftShare < 0.1 ? 'red' : leftShare < 0.25 ? 'amber' : 'green'
+  // Whatever was left before this period carries forward into this period's balance.
+  const carried = useMemo(() => balanceBefore(transactions, period.startISO), [transactions, period.startISO])
+  const balance = sum.income + carried
+  const leftTotal = balance - sum.spent - sum.kept
+  const leftShare = balance > 0 ? leftTotal / balance : null
+  const leftTone = leftTotal < 0 ? 'red' : leftShare === null ? undefined : leftShare < 0.1 ? 'red' : leftShare < 0.25 ? 'amber' : 'green'
 
   const daysElapsed = useMemo(() => {
     const t = todayISO()
@@ -89,9 +93,10 @@ export default function Home() {
         ) : (
           <>
             <Tile label="Income" value={fmt(sum.income)} />
+            <Tile label="Total balance" value={fmt(balance)} sub={carried !== 0 ? `incl. ${fmt(carried)} carried over` : undefined} />
             <Tile label="Spent" value={fmt(sum.spent)} />
             <Tile label="Invested + saved" value={fmt(sum.kept)} tone="green" />
-            <Tile label="Left" value={fmt(sum.left)} tone={leftTone} />
+            <Tile label="Left" value={fmt(leftTotal)} tone={leftTone} wide />
           </>
         )}
       </div>

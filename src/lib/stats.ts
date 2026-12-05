@@ -44,3 +44,14 @@ export function spendByCategory(txs: Transaction[], catMap: Map<string, Category
   }
   return m
 }
+
+// Money left over from everything before `startISO`: all credits minus all expenses,
+// investments and savings included, because that money has left the account.
+export function balanceBefore(txs: Transaction[], startISO: string): number {
+  let bal = 0
+  for (const t of txs) {
+    if (t.date >= startISO) continue
+    bal += t.type === 'credit' ? t.amount : -t.amount
+  }
+  return bal
+}

@@ -11,14 +11,15 @@ import { prevPeriod, todayISO } from '../lib/periods'
 import { GRAN_OPTIONS, Segmented } from '../components/Segmented'
 import { PeriodNav } from '../components/PeriodNav'
 import { TxRow } from '../components/TxRow'
+import { TileSheet, type SheetKind } from '../components/TileSheet'
 
-function Tile({ label, value, tone, sub, wide }: { label: string; value: string; tone?: 'green' | 'red' | 'amber'; sub?: string; wide?: boolean }) {
+function Tile({ label, value, tone, sub, wide, onClick }: { label: string; value: string; tone?: 'green' | 'red' | 'amber'; sub?: string; wide?: boolean; onClick: () => void }) {
   return (
-    <div className={`tile ${tone ?? ''} ${wide ? 'wide' : ''}`}>
+    <button className={`tile ${tone ?? ''} ${wide ? 'wide' : ''}`} onClick={onClick} aria-haspopup="dialog">
       <small>{label}</small>
       <b>{value}</b>
       {sub && <small>{sub}</small>}
-    </div>
+    </button>
   )
 }
 
@@ -28,6 +29,7 @@ export default function Home() {
   const { gran, setGran, period, cfg, prev, next, canNext } = usePeriod('month')
   const [selected, setSelected] = useState<string | null>(null)
   const [showAll, setShowAll] = useState(false)
+  const [sheet, setSheet] = useState<SheetKind | null>(null)
 
   const txs = useMemo(() => inPeriod(transactions, period), [transactions, period])
   const sum = useMemo(() => summarize(txs, catMap), [txs, catMap])
@@ -85,18 +87,18 @@ export default function Home() {
       <div className="tiles">
         {gran === 'week' ? (
           <>
-            <Tile label="Spent" value={fmt(sum.spent)} />
-            <Tile label="Daily avg" value={fmt(sum.spent / daysElapsed)} />
-            <Tile label="Invested + saved" value={fmt(sum.kept)} tone="green" />
-            <Tile label="vs last week" value={change === null ? '—' : fmtPct(change)} tone={change === null ? undefined : change > 0 ? 'red' : 'green'} />
+            <Tile label="Spent" value={fmt(sum.spent)} onClick={() => setSheet('spent')} />
+            <Tile label="Daily avg" value={fmt(sum.spent / daysElapsed)} onClick={() => setSheet('daily')} />
+            <Tile label="Invested + saved" value={fmt(sum.kept)} tone="green" onClick={() => setSheet('kept')} />
+            <Tile label="vs last week" value={change === null ? '—' : fmtPct(change)} tone={change === null ? undefined : change > 0 ? 'red' : 'green'} onClick={() => setSheet('change')} />
           </>
         ) : (
           <>
-            <Tile label="Total balance" value={fmt(balance)} sub={carried !== 0 ? `incl. ${fmt(carried)} carried over` : undefined} />
-            <Tile label="Income" value={fmt(sum.income)} />
-            <Tile label="Spent" value={fmt(sum.spent)} />
-            <Tile label="Invested + saved" value={fmt(sum.kept)} tone="green" />
-            <Tile label="Left" value={fmt(leftTotal)} tone={leftTone} wide />
+            <Tile label="Total balance" value={fmt(balance)} sub={carried !== 0 ? `incl. ${fmt(carried)} carried over` : undefined} onClick={() => setSheet('balance')} />
+            <Tile label="Income" value={fmt(sum.income)} onClick={() => setSheet('income')} />
+            <Tile label="Spent" value={fmt(sum.spent)} onClick={() => setSheet('spent')} />
+            <Tile label="Invested + saved" value={fmt(sum.kept)} tone="green" onClick={() => setSheet('kept')} />
+            <Tile label="Left" value={fmt(leftTotal)} tone={leftTone} wide onClick={() => setSheet('left')} />
           </>
         )}
       </div>
@@ -186,6 +188,22 @@ export default function Home() {
           <button className="btn ghost full" onClick={() => setShowAll(true)}>Show all {visible.length}</button>
         )}
       </section>
+      {sheet && (
+        <TileSheet
+          kind={sheet}
+          period={period}
+          txs={txs}
+          sum={sum}
+          prevSum={prevSum}
+          carried={carried}
+          balance={balance}
+          leftTotal={leftTotal}
+          daysElapsed={daysElapsed}
+          cfg={cfg}
+          onClose={() => setSheet(null)}
+          onOpenTx={(id) => nav(`/edit/${id}`)}
+        />
+      )}
     </div>
   )
 }

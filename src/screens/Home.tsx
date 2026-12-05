@@ -92,8 +92,8 @@ export default function Home() {
           </>
         ) : (
           <>
-            <Tile label="Income" value={fmt(sum.income)} />
             <Tile label="Total balance" value={fmt(balance)} sub={carried !== 0 ? `incl. ${fmt(carried)} carried over` : undefined} />
+            <Tile label="Income" value={fmt(sum.income)} />
             <Tile label="Spent" value={fmt(sum.spent)} />
             <Tile label="Invested + saved" value={fmt(sum.kept)} tone="green" />
             <Tile label="Left" value={fmt(leftTotal)} tone={leftTone} wide />

@@ -5,7 +5,7 @@ import { supabase } from '../supabase'
 import { useData } from '../data'
 import { ICONS, iconFor } from '../lib/icons'
 import { parseCsv, toCsv } from '../lib/csv'
-import { disablePush, enablePush, getSubscription, pushSupported, sendTestPush } from '../lib/push'
+import { disablePush, enablePush, getSubscription, pushSupported, saveSubscription, sendTestPush } from '../lib/push'
 import { todayISO } from '../lib/periods'
 import type { Category, CategoryKind, IncomeSource, Person } from '../types'
 
@@ -61,8 +61,14 @@ export default function Settings() {
   const [pushOn, setPushOn] = useState<boolean | null>(null)
 
   useEffect(() => {
-    if (pushSupported()) getSubscription().then((s) => setPushOn(!!s)).catch(() => setPushOn(false))
-  }, [])
+    if (!pushSupported()) return
+    getSubscription()
+      .then((s) => {
+        setPushOn(!!s)
+        if (s) void saveSubscription(household.id, s)
+      })
+      .catch(() => setPushOn(false))
+  }, [household.id])
 
   async function run(p: PromiseLike<{ error: Err }>): Promise<boolean> {
     setError(null)

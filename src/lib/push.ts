@@ -14,6 +14,15 @@ export async function getSubscription(): Promise<PushSubscription | null> {
   return reg.pushManager.getSubscription()
 }
 
+// Save this phone's subscription for the signed-in user (also repairs a missing row).
+export async function saveSubscription(householdId: string, sub: PushSubscription): Promise<string | null> {
+  const json = sub.toJSON()
+  const { error } = await supabase
+    .from('push_subscriptions')
+    .upsert({ household_id: householdId, endpoint: sub.endpoint, p256dh: json.keys?.p256dh, auth: json.keys?.auth }, { onConflict: 'endpoint' })
+  return error ? error.message : null
+}
+
 // Returns an error message, or null on success.
 export async function enablePush(householdId: string): Promise<string | null> {
   if (!VAPID_PUBLIC_KEY) return 'Push is not configured in this build.'
@@ -23,11 +32,7 @@ export async function enablePush(householdId: string): Promise<string | null> {
   const sub =
     (await reg.pushManager.getSubscription()) ??
     (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toKey(VAPID_PUBLIC_KEY) as BufferSource }))
-  const json = sub.toJSON()
-  const { error } = await supabase
-    .from('push_subscriptions')
-    .upsert({ household_id: householdId, endpoint: sub.endpoint, p256dh: json.keys?.p256dh, auth: json.keys?.auth }, { onConflict: 'endpoint' })
-  return error ? error.message : null
+  return saveSubscription(householdId, sub)
 }
 
 export async function disablePush(): Promise<void> {

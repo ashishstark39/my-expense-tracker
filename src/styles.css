@@ -282,3 +282,8 @@ button { cursor: pointer; }
 .photo-thumb { display: flex; align-items: center; gap: 8px; }
 .photo-thumb img { height: 72px; max-width: 120px; object-fit: cover; border-radius: var(--radius); display: block; }
 .tx-photo { margin-left: 6px; vertical-align: -2px; color: var(--muted); }
+
+/* App-like feel: no text selection or callouts, except where typing */
+html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; overscroll-behavior-y: none; }
+input, textarea, select { -webkit-user-select: text; user-select: text; }
+img { -webkit-user-drag: none; -webkit-touch-callout: none; }

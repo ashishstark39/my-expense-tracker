@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { IconSettings, IconX } from '@tabler/icons-react'
+import { haptic } from '../lib/haptic'
 import { useData } from '../data'
 
 export function Sidebar({ onClose }: { onClose: () => void }) {
@@ -26,7 +27,7 @@ export function Sidebar({ onClose }: { onClose: () => void }) {
         <ul className="plain">
           {views.map((v) => (
             <li key={v.id}>
-              <button className={`drawer-item ${scope === v.id ? 'on' : ''}`} aria-pressed={scope === v.id} onClick={() => { setScope(v.id); onClose() }}>
+              <button className={`drawer-item ${scope === v.id ? 'on' : ''}`} aria-pressed={scope === v.id} onClick={() => { haptic(); setScope(v.id); onClose() }}>
                 <span className="dot" style={{ background: v.color }} /> {v.name}
               </button>
             </li>

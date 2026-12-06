@@ -6,6 +6,7 @@ import { iconFor } from '../lib/icons'
 import { getPref, setPref } from '../lib/store'
 import { todayISO } from '../lib/periods'
 import { compressImage, photoUrl, removePhoto, uploadPhoto } from '../lib/photo'
+import { haptic } from '../lib/haptic'
 import { Segmented } from '../components/Segmented'
 import type { TxType } from '../types'
 
@@ -136,6 +137,7 @@ export default function Add() {
     const old = editing?.photo_path
     if (old && old !== path) void removePhoto(old)
     if (type === 'expense' && catId) setPref('et.lastCat', catId)
+    haptic()
     nav('/')
   }
 
@@ -148,6 +150,7 @@ export default function Add() {
       setBusy(false)
       return
     }
+    haptic()
     nav('/')
   }
 

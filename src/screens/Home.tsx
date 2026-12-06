@@ -11,12 +11,13 @@ import { prevPeriod, todayISO } from '../lib/periods'
 import { GRAN_OPTIONS, Segmented } from '../components/Segmented'
 import { PeriodNav } from '../components/PeriodNav'
 import { TxRow } from '../components/TxRow'
+import { haptic } from '../lib/haptic'
 import { Sidebar } from '../components/Sidebar'
 import { TileSheet, type SheetKind } from '../components/TileSheet'
 
 function Tile({ label, value, tone, sub, wide, onClick }: { label: string; value: string; tone?: 'green' | 'red' | 'amber'; sub?: string; wide?: boolean; onClick: () => void }) {
   return (
-    <button className={`tile ${tone ?? ''} ${wide ? 'wide' : ''}`} onClick={onClick} aria-haspopup="dialog">
+    <button className={`tile ${tone ?? ''} ${wide ? 'wide' : ''}`} onClick={() => { haptic(); onClick() }} aria-haspopup="dialog">
       <small>{label}</small>
       <b>{value}</b>
       {sub && <small>{sub}</small>}
@@ -37,6 +38,13 @@ export default function Home() {
   const sum = useMemo(() => summarize(txs, catMap), [txs, catMap])
   const prevSum = useMemo(() => summarize(inPeriod(transactions, prevPeriod(period, cfg)), catMap), [transactions, period, cfg, catMap])
   const byCat = useMemo(() => [...spendByCategory(txs, catMap).entries()].sort((a, b) => b[1].amount - a[1].amount), [txs, catMap])
+
+  // Five biggest spending entries in the period, one list per person (or just the selected person).
+  const topGroups = useMemo(() => {
+    const spend = txs.filter((t) => t.type === 'expense' && t.category_id && catMap.get(t.category_id)?.kind === 'expense')
+    const who = scoped ? people.filter((p) => p.id === scope) : people
+    return who.map((p) => ({ id: p.id, name: p.name, list: spend.filter((t) => t.paid_by_person_id === p.id).sort((a, b) => b.amount - a.amount).slice(0, 5) }))
+  }, [txs, catMap, people, scope, scoped])
 
   const budgetRows = useMemo(() => {
     const factor = gran === 'month' ? 1 : gran === 'quarter' ? 3 : 12 / 52
@@ -68,6 +76,7 @@ export default function Home() {
   const visible = selected ? txs.filter((t) => t.category_id === selected) : txs
   const list = showAll || selected ? visible : visible.slice(0, 15)
   const selCat = selected ? catMap.get(selected) : undefined
+  const selTotal = selected ? byCat.find(([id]) => id === selected)?.[1].amount : undefined
 
   function changeGran(g: typeof gran) {
     setGran(g)
@@ -149,7 +158,7 @@ export default function Home() {
                 }}
                 options={{
                   cutout: '68%',
-                  plugins: { legend: { display: false } },
+                  plugins: { legend: { display: false }, tooltip: { enabled: false } },
                   onClick: (_e, els) => {
                     const i = els[0]?.index
                     if (i === undefined) return
@@ -158,7 +167,7 @@ export default function Home() {
                   },
                 }}
               />
-              <div className="donut-center"><small>Spent</small><b>{fmt(sum.spent)}</b></div>
+              <div className="donut-center"><small>{selCat ? selCat.name : 'Spent'}</small><b>{fmt(selTotal ?? sum.spent)}</b></div>
             </div>
             <ul className="legend">
               {byCat.map(([id, v]) => (
@@ -176,8 +185,20 @@ export default function Home() {
       </section>
 
       <section className="card">
+        <h2>Biggest spends</h2>
+        {topGroups.every((g) => g.list.length === 0) ? (
+          <p className="muted small" style={{ marginTop: 8 }}>No spending in this period.</p>
+        ) : topGroups.map((g) => (
+          <div key={g.id}>
+            {topGroups.length > 1 && <h3 className="sheet-h">{g.name}</h3>}
+            <div className="tx-list">{g.list.map((t) => <TxRow key={t.id} tx={t} onClick={() => nav(`/edit/${t.id}`)} />)}</div>
+          </div>
+        ))}
+      </section>
+
+      <section className="card">
         <div className="row-between">
-          <h2>{selCat ? selCat.name : 'Recent transactions'}</h2>
+          <h2>{selCat ? `${selCat.name} · ${fmt(selTotal ?? visible.reduce((a, t) => a + t.amount, 0))}` : 'Recent transactions'}</h2>
           {selected && <button className="icon-btn" onClick={() => setSelected(null)} aria-label="Clear filter"><IconX size={20} /></button>}
         </div>
         {list.length === 0 ? (

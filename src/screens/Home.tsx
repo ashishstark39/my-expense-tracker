@@ -30,7 +30,8 @@ export default function Home() {
   const nav = useNavigate()
   const { gran, setGran, period, cfg, prev, next, canNext } = usePeriod('month')
   const [selected, setSelected] = useState<string | null>(null)
-  const [showAll, setShowAll] = useState(false)
+  const [shown, setShown] = useState(5)
+  const [topOpen, setTopOpen] = useState(false)
   const [menu, setMenu] = useState(false)
   const [sheet, setSheet] = useState<SheetKind | null>(null)
 
@@ -74,13 +75,14 @@ export default function Home() {
   const change = prevSum.spent > 0 ? ((sum.spent - prevSum.spent) / prevSum.spent) * 100 : null
 
   const visible = selected ? txs.filter((t) => t.category_id === selected) : txs
-  const list = showAll || selected ? visible : visible.slice(0, 15)
+  const list = visible.slice(0, shown)
   const selCat = selected ? catMap.get(selected) : undefined
   const selTotal = selected ? byCat.find(([id]) => id === selected)?.[1].amount : undefined
 
   function changeGran(g: typeof gran) {
     setGran(g)
     setSelected(null)
+    setShown(5)
   }
 
   return (
@@ -185,18 +187,6 @@ export default function Home() {
       </section>
 
       <section className="card">
-        <h2>Biggest spends</h2>
-        {topGroups.every((g) => g.list.length === 0) ? (
-          <p className="muted small" style={{ marginTop: 8 }}>No spending in this period.</p>
-        ) : topGroups.map((g) => (
-          <div key={g.id}>
-            {topGroups.length > 1 && <h3 className="sheet-h">{g.name}</h3>}
-            <div className="tx-list">{g.list.map((t) => <TxRow key={t.id} tx={t} onClick={() => nav(`/edit/${t.id}`)} />)}</div>
-          </div>
-        ))}
-      </section>
-
-      <section className="card">
         <div className="row-between">
           <h2>{selCat ? `${selCat.name} · ${fmt(selTotal ?? visible.reduce((a, t) => a + t.amount, 0))}` : 'Recent transactions'}</h2>
           {selected && <button className="icon-btn" onClick={() => setSelected(null)} aria-label="Clear filter"><IconX size={20} /></button>}
@@ -208,10 +198,32 @@ export default function Home() {
             {list.map((t) => <TxRow key={t.id} tx={t} onClick={() => nav(`/edit/${t.id}`)} />)}
           </div>
         )}
-        {!selected && !showAll && visible.length > 15 && (
-          <button className="btn ghost full" onClick={() => setShowAll(true)}>Show all {visible.length}</button>
+        {visible.length > shown && (
+          <button className="btn ghost full" onClick={() => setShown((n) => n + 5)}>Load more ({visible.length - shown} left)</button>
         )}
       </section>
+      <button className="tile wide" onClick={() => { haptic(); setTopOpen(true) }} aria-haspopup="dialog" style={{ marginTop: 12 }}>
+        <small>Biggest spends</small>
+        <b>Top 5 this {gran}</b>
+      </button>
+      {topOpen && (
+        <div className="sheet-back" onClick={() => setTopOpen(false)}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-label="Biggest spends" onClick={(e) => e.stopPropagation()}>
+            <div className="row-between">
+              <h2>Biggest spends <small className="muted">{period.label}</small></h2>
+              <button className="icon-btn" onClick={() => setTopOpen(false)} aria-label="Close"><IconX size={22} /></button>
+            </div>
+            {topGroups.every((g) => g.list.length === 0) ? (
+              <p className="muted small">No spending in this period.</p>
+            ) : topGroups.map((g) => (
+              <div key={g.id}>
+                {topGroups.length > 1 && <h3 className="sheet-h">{g.name}</h3>}
+                <div className="tx-list">{g.list.map((t) => <TxRow key={t.id} tx={t} onClick={() => nav(`/edit/${t.id}`)} />)}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {menu && <Sidebar onClose={() => setMenu(false)} />}
       {sheet && (
         <TileSheet

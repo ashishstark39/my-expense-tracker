@@ -233,7 +233,7 @@ export default function Settings() {
       }
       out.push({
         household_id: household.id, type, amount, date, category_id, income_source_id,
-        paid_by_person_id: type === 'expense' && paidName ? ppl.get(paidName.toLowerCase()) ?? null : null,
+        paid_by_person_id: paidName ? ppl.get(paidName.toLowerCase()) ?? null : null,
         note: note || null,
       })
     }

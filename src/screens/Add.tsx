@@ -90,7 +90,7 @@ export default function Add() {
   const ready =
     value > 0 &&
     note.trim().length > 0 &&
-    (type === 'expense' ? !!catId && cats.some((c) => c.id === catId) && paidBy !== null : !!srcId)
+    (type === 'expense' ? !!catId && cats.some((c) => c.id === catId) && paidBy !== null : !!srcId && paidBy !== null)
 
   function press(k: string) {
     setAmount((s) => {
@@ -125,7 +125,7 @@ export default function Add() {
       date,
       category_id: type === 'expense' ? catId : null,
       income_source_id: type === 'credit' ? srcId : null,
-      paid_by_person_id: type === 'expense' ? paidBy : null,
+      paid_by_person_id: paidBy,
       note: note.trim() || null,
       photo_path: path,
     }
@@ -181,7 +181,7 @@ export default function Add() {
               )
             })
           : sources.map((s) => (
-              <button key={s.id} className={`chip ${s.id === srcId ? 'on' : ''}`} onClick={() => setSrcId(s.id)}>{s.name}</button>
+              <button key={s.id} className={`chip ${s.id === srcId ? 'on' : ''}`} onClick={() => { setSrcId(s.id); if (s.person_id && !paidBy) setPaidBy(s.person_id) }}>{s.name}</button>
             ))}
       </div>
 
@@ -189,9 +189,9 @@ export default function Add() {
         <button type="button" className="more-btn" onClick={() => setExpanded((v) => !v)}>{expanded ? 'Show fewer' : 'More categories'}</button>
       )}
 
-      {type === 'expense' && (
-        <div className="chips" role="group" aria-label="Paid by">
-          <span className="chips-label">Paid by (required)</span>
+      {(
+        <div className="chips" role="group" aria-label={type === 'expense' ? 'Paid by' : 'Credited to'}>
+          <span className="chips-label">{type === 'expense' ? 'Paid by (required)' : 'Credited to (required)'}</span>
           {people.map((p) => (
             <button key={p.id} className={`chip ${paidBy === p.id ? 'on' : ''}`} style={paidBy === p.id ? { background: p.color, borderColor: p.color, color: '#fff' } : undefined} onClick={() => setPaidBy(p.id)}>{p.name}</button>
           ))}

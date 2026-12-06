@@ -253,7 +253,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     // A person's view: expenses they paid, and credits from their income sources.
     const transactions = scope === 'all'
       ? allTransactions
-      : allTransactions.filter((t) => (t.type === 'expense' ? t.paid_by_person_id === scope : !!t.income_source_id && srcPerson.get(t.income_source_id) === scope))
+      : allTransactions.filter((t) => (t.paid_by_person_id ? t.paid_by_person_id === scope : t.type === 'credit' && !!t.income_source_id && srcPerson.get(t.income_source_id) === scope))
     return {
       ...loaded,
       transactions,

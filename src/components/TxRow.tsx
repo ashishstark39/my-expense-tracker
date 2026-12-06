@@ -12,13 +12,14 @@ export function TxRow({ tx, onClick }: { tx: Transaction; onClick: () => void })
   const title = isCredit ? src?.name ?? 'Credit' : cat?.name ?? 'Expense'
   const color = isCredit ? '#0F6E56' : cat?.color ?? '#888780'
   const Icon = isCredit ? iconFor('trending-up') : iconFor(cat?.icon ?? 'tag')
-  const who = isCredit ? null : tx.paid_by_person_id ? personMap.get(tx.paid_by_person_id)?.name ?? 'Not set' : 'Not set'
-  const sub = [fmtDate(tx.date), who, tx.note, pendingIds.has(tx.id) ? 'Not synced yet' : null].filter(Boolean).join(' · ')
+  const who = tx.paid_by_person_id ? personMap.get(tx.paid_by_person_id)?.name ?? 'Not set' : isCredit ? (src?.person_id ? personMap.get(src.person_id)?.name : null) : 'Not set'
+  const head = tx.note?.trim() || title
+  const sub = [tx.note?.trim() ? title : null, fmtDate(tx.date), who, pendingIds.has(tx.id) ? 'Not synced yet' : null].filter(Boolean).join(' · ')
   return (
     <button className="tx" onClick={onClick}>
       <span className="tx-ico" style={{ background: color }}><Icon size={18} stroke={1.75} color="#fff" /></span>
       <span className="tx-main">
-        <span className="tx-title">{title}{tx.photo_path && <IconPhoto size={14} className="tx-photo" aria-label="Has photo" />}</span>
+        <span className="tx-title">{head}{tx.photo_path && <IconPhoto size={14} className="tx-photo" aria-label="Has photo" />}</span>
         <span className="tx-sub">{sub}</span>
       </span>
       <span className={isCredit ? 'tx-amt credit' : 'tx-amt'}>{isCredit ? '+' : ''}{fmtExact(tx.amount)}</span>

@@ -6,6 +6,7 @@ import { useData } from '../data'
 import { ICONS, iconFor } from '../lib/icons'
 import { parseCsv, toCsv } from '../lib/csv'
 import { disablePush, enablePush, getSubscription, pushSupported, saveSubscription, sendTestPush } from '../lib/push'
+import { haptic } from '../lib/haptic'
 import { todayISO } from '../lib/periods'
 import type { Category, CategoryKind, IncomeSource, Person } from '../types'
 
@@ -272,6 +273,7 @@ export default function Settings() {
               <option value="calendar">Calendar (Jan–Dec)</option><option value="indian_fy">Indian FY (Apr–Mar)</option>
             </select>
           </label>
+          <button className="btn ghost" type="button" onClick={() => { haptic(); setInfo(typeof navigator.vibrate === 'function' ? 'Sent a vibration (Vibration API).' : 'Sent a haptic tap (iOS switch). If you felt nothing, check Settings, Sounds & Haptics, System Haptics.') }}>Test vibration</button>
         </div>
       </Section>
 

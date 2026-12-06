@@ -105,6 +105,7 @@ export default function Add() {
 
   async function save() {
     if (!ready || busy) return
+    haptic()
     setBusy(true)
     setError(null)
     let path = photoPath
@@ -137,12 +138,12 @@ export default function Add() {
     const old = editing?.photo_path
     if (old && old !== path) void removePhoto(old)
     if (type === 'expense' && catId) setPref('et.lastCat', catId)
-    haptic()
     nav('/')
   }
 
   async function remove() {
     if (!editing || !window.confirm('Delete this entry?')) return
+    haptic()
     setBusy(true)
     const res = await deleteTx(editing.id)
     if (res.error) {
@@ -150,7 +151,6 @@ export default function Add() {
       setBusy(false)
       return
     }
-    haptic()
     nav('/')
   }
 

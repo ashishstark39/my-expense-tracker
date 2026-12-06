@@ -11,7 +11,7 @@ export function haptic(): void {
     if (!label) {
       label = document.createElement('label')
       label.setAttribute('aria-hidden', 'true')
-      label.style.cssText = 'position:fixed;left:-100px;top:0;opacity:0;pointer-events:none'
+      label.style.cssText = 'position:fixed;left:0;top:0;width:44px;height:24px;opacity:0.01;pointer-events:none;z-index:-1'
       const input = document.createElement('input')
       input.type = 'checkbox'
       input.setAttribute('switch', '')

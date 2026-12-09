@@ -88,6 +88,8 @@ create trigger transactions_push_delete after delete on public.transactions
 
 -- 9 pm IST evening reminder and 10 am IST salary / incentive check (cron runs in UTC).
 select cron.schedule('push-evening', '30 15 * * *', $$select private.notify_push('{"type":"evening"}'::jsonb)$$);
+select cron.schedule('push-noon', '30 6 * * *', $$select private.notify_push('{"type":"noon"}'::jsonb)$$);
+select cron.schedule('push-afternoon', '30 9 * * *', $$select private.notify_push('{"type":"afternoon"}'::jsonb)$$);
 select cron.schedule('push-morning', '30 4 * * *', $$select private.notify_push('{"type":"morning"}'::jsonb)$$);
 
 -- The push edge function runs as service_role and needs table access.

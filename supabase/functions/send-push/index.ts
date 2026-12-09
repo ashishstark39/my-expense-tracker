@@ -117,13 +117,15 @@ async function households(): Promise<string[]> {
   return [...new Set((data ?? []).map((r) => r.household_id as string))]
 }
 
-// 9 pm IST: nudge if nothing was logged today.
-async function evening() {
-  const today = istNow().toISOString().slice(0, 10)
-  for (const hid of await households()) {
-    const { count } = await db.from('transactions').select('id', { count: 'exact', head: true }).eq('household_id', hid).eq('date', today)
-    if (!count) await send(await subsFor(hid), { title: 'Log today\'s spends', body: 'No entries yet today. It takes a few seconds.', tag: 'daily' })
-  }
+const REMINDERS = {
+  noon: { title: 'Any spends so far?', body: 'Add what you have spent so far. It takes a few seconds.', tag: 'daily-noon' },
+  afternoon: { title: 'Log your spends', body: 'Add any spends since morning. It takes a few seconds.', tag: 'daily-afternoon' },
+  evening: { title: 'Log today\'s spends', body: 'Add today\'s spends before you forget. It takes a few seconds.', tag: 'daily' },
+} as const
+
+// 12 pm, 3 pm and 9 pm IST: always remind everyone, whatever they have logged.
+async function reminder(slot: keyof typeof REMINDERS) {
+  for (const hid of await households()) await send(await subsFor(hid), REMINDERS[slot])
 }
 
 // 10 am IST: salary day reminders and incentive-to-invest nudges.
@@ -191,7 +193,7 @@ Deno.serve(async (req) => {
     if (!trusted) return json({ error: 'Unauthorized' }, 401)
     if (body.type === 'tx' && body.id) await onTransaction(String(body.id))
     else if (body.type === 'tx_deleted' && body.tx) await onDeleted(body.actor ?? null, body.tx)
-    else if (body.type === 'evening') await evening()
+    else if (body.type === 'noon' || body.type === 'afternoon' || body.type === 'evening') await reminder(body.type)
     else if (body.type === 'morning') await morning()
     else return json({ error: 'Unknown type' }, 400)
     return json({ ok: true })

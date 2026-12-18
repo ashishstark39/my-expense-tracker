@@ -11,6 +11,8 @@ import type { TxType } from '../types'
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'back']
 
+type Field = 'amount' | 'chips' | 'split' | 'payer' | 'note'
+
 function display(s: string): string {
   if (!s) return '0'
   const [i, d] = s.split('.')
@@ -42,6 +44,37 @@ export default function Add() {
   const [overflowing, setOverflowing] = useState(false)
   const chipsRef = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(null)
+  const [tried, setTried] = useState(false)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const trackRef = useRef<HTMLDivElement>(null)
+  const thumbRef = useRef<HTMLDivElement>(null)
+  const missing = !!id && !editing
+
+  // Always-visible scroll indicator for the top section (iOS hides native scrollbars).
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const update = () => {
+      const { scrollTop, scrollHeight, clientHeight } = el
+      const over = scrollHeight > clientHeight + 1
+      if (trackRef.current) trackRef.current.hidden = !over
+      if (!over || !thumbRef.current) return
+      const h = Math.max(clientHeight / scrollHeight, 0.12)
+      const pos = scrollTop / (scrollHeight - clientHeight)
+      thumbRef.current.style.height = `${h * 100}%`
+      thumbRef.current.style.top = `${pos * (1 - h) * 100}%`
+    }
+    update()
+    el.addEventListener('scroll', update, { passive: true })
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    if (bodyRef.current) ro.observe(bodyRef.current)
+    return () => {
+      el.removeEventListener('scroll', update)
+      ro.disconnect()
+    }
+  }, [missing])
 
   useEffect(() => {
     if (newPhoto) {
@@ -76,7 +109,7 @@ export default function Add() {
     if (el && !expanded) setOverflowing(el.scrollHeight > el.clientHeight + 1)
   }, [expanded, type, categories.length])
 
-  if (id && !editing) {
+  if (missing) {
     return (
       <div className="page">
         <p className="muted">That entry no longer exists.</p>
@@ -93,6 +126,25 @@ export default function Add() {
   const splitCents = partList.reduce((a, x) => a + x.cents, 0)
   const remaining = Math.round(value * 100) - splitCents
   const splitOk = partList.length >= 2 && partList.every((x) => x.cents > 0) && remaining === 0
+  const problem: [Field, string] | null =
+    value <= 0 ? ['amount', 'Enter an amount.']
+    : type === 'credit' && !srcId ? ['chips', 'Choose an income source.']
+    : type === 'expense' && splitOn && partList.length < 2 ? ['chips', 'Pick at least two categories to split across.']
+    : type === 'expense' && splitOn && !splitOk ? ['split', 'The split amounts must add up to the total.']
+    : type === 'expense' && !splitOn && !(catId && cats.some((c) => c.id === catId)) ? ['chips', 'Choose a category.']
+    : paidBy === null ? ['payer', type === 'expense' ? 'Choose who paid.' : 'Choose who it is credited to.']
+    : !note.trim() ? ['note', 'Add a note.']
+    : null
+  // After a failed Save, keep pointing at whatever is still missing.
+  const bad = (f: Field) => (tried && problem?.[0] === f ? ' invalid' : '')
+  const shownError = (tried && problem?.[1]) || error
+
+  function reveal(f: Field) {
+    const el = scrollRef.current?.querySelector<HTMLElement>(`[data-field="${f}"]`)
+    if (!el) return
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    if (f === 'note') el.focus({ preventScroll: true })
+  }
 
   function togglePart(id: string) {
     setParts((p) => {
@@ -123,17 +175,10 @@ export default function Add() {
 
   async function save() {
     if (busy) return
-    const problem =
-      value <= 0 ? 'Enter an amount.'
-      : type === 'credit' && !srcId ? 'Choose an income source.'
-      : type === 'expense' && splitOn && partList.length < 2 ? 'Pick at least two categories to split across.'
-      : type === 'expense' && splitOn && !splitOk ? 'The split amounts must add up to the total.'
-      : type === 'expense' && !splitOn && !(catId && cats.some((c) => c.id === catId)) ? 'Choose a category.'
-      : paidBy === null ? (type === 'expense' ? 'Choose who paid.' : 'Choose who it is credited to.')
-      : !note.trim() ? 'Add a note.'
-      : null
     if (problem) {
-      setError(problem)
+      setTried(true)
+      setError(null)
+      reveal(problem[0])
       return
     }
     haptic()
@@ -212,14 +257,17 @@ export default function Add() {
           <button className="icon-btn danger" onClick={() => void remove()} aria-label="Delete entry"><IconTrash size={22} /></button>
         </header>
       )}
+      <div className="add-scroll-wrap">
+      <div ref={scrollRef} className="add-scroll">
+      <div ref={bodyRef} className="add-body">
       <Segmented
         value={type}
         options={[{ value: 'expense', label: 'Expense' }, { value: 'credit', label: 'Credit' }]}
         onChange={setType}
       />
-      <div className="amount" aria-live="polite"><span>₹</span>{display(amount)}</div>
+      <div data-field="amount" className={`amount${bad('amount')}`} aria-live="polite"><span>₹</span>{display(amount)}</div>
 
-      <div ref={chipsRef} className={`chips ${type === 'expense' && !expanded ? 'collapsed' : ''}`} role="group" aria-label={type === 'expense' ? 'Category' : 'Income source'}>
+      <div ref={chipsRef} data-field="chips" className={`chips ${type === 'expense' && !expanded ? 'collapsed' : ''}${bad('chips')}`} role="group" aria-label={type === 'expense' ? 'Category' : 'Income source'}>
         {type === 'expense'
           ? cats.map((c) => {
               const Icon = iconFor(c.icon)
@@ -243,7 +291,7 @@ export default function Add() {
         <button type="button" className="more-btn" aria-pressed={split} onClick={() => setSplit((v) => !v)}>{split ? 'Cancel split' : 'Split across categories'}</button>
       )}
       {splitOn && (
-        <div className="split-box">
+        <div data-field="split" className={`split-box${bad('split')}`}>
           {partList.length < 2 && <p className="muted small">Pick two or more categories above, then enter an amount for each.</p>}
           {partList.map((x) => (
             <label key={x.id} className="split-row">
@@ -263,7 +311,7 @@ export default function Add() {
       )}
 
       {(
-        <div className="chips" role="group" aria-label={type === 'expense' ? 'Paid by' : 'Credited to'}>
+        <div data-field="payer" className={`chips${bad('payer')}`} role="group" aria-label={type === 'expense' ? 'Paid by' : 'Credited to'}>
           <span className="chips-label">{type === 'expense' ? 'Paid by (required)' : 'Credited to (required)'}</span>
           {people.map((p) => (
             <button key={p.id} className={`chip ${paidBy === p.id ? 'on' : ''}`} style={paidBy === p.id ? { background: p.color, borderColor: p.color, color: '#fff' } : undefined} onClick={() => setPaidBy(p.id)}>{p.name}</button>
@@ -274,7 +322,7 @@ export default function Add() {
       <div className="meta-row">
         <input type="date" aria-label="Date" value={date} onChange={(e) => setDate(e.target.value)} />
         <div className="note-wrap">
-          <input type="text" aria-label="Note" placeholder="Note (required)" required value={note} onChange={(e) => setNote(e.target.value)} />
+          <input data-field="note" className={bad('note').trim() || undefined} type="text" aria-label="Note" placeholder="Note (required)" required value={note} onChange={(e) => setNote(e.target.value)} />
           <button type="button" className="icon-btn" onClick={() => fileRef.current?.click()} aria-label="Add photo (optional)"><IconPhoto size={22} /></button>
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { void pickPhoto(e.target.files?.[0]); e.target.value = '' }} />
         </div>
@@ -285,16 +333,22 @@ export default function Add() {
           <button type="button" className="icon-btn" onClick={dropPhoto} aria-label="Remove photo"><IconX size={18} /></button>
         </div>
       )}
-
-      <div className="keypad">
-        {KEYS.map((k) => (
-          <button key={k} onClick={() => press(k)} aria-label={k === 'back' ? 'Delete digit' : k}>
-            {k === 'back' ? <IconBackspace size={24} /> : k}
-          </button>
-        ))}
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
-      <button className="btn primary full" disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button>
+      </div>
+      <div ref={trackRef} className="scroll-track" aria-hidden="true" hidden><div ref={thumbRef} className="scroll-thumb" /></div>
+      </div>
+
+      <div className="add-dock">
+        <div className="keypad">
+          {KEYS.map((k) => (
+            <button key={k} onClick={() => press(k)} aria-label={k === 'back' ? 'Delete digit' : k}>
+              {k === 'back' ? <IconBackspace size={24} /> : k}
+            </button>
+          ))}
+        </div>
+        {shownError && <p className="error" role="alert">{shownError}</p>}
+        <button className="btn primary full" disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button>
+      </div>
     </div>
   )
 }

@@ -4,7 +4,7 @@ import { fmtDate, fmtExact } from '../lib/format'
 import { iconFor } from '../lib/icons'
 import type { Transaction } from '../types'
 
-export function TxRow({ tx, onClick }: { tx: Transaction; onClick: () => void }) {
+export function TxRow({ tx, onClick, pct }: { tx: Transaction; onClick: () => void; pct?: number }) {
   const { catMap, srcMap, personMap, pendingIds } = useData()
   const isCredit = tx.type === 'credit'
   const cat = tx.category_id ? catMap.get(tx.category_id) : undefined
@@ -22,7 +22,14 @@ export function TxRow({ tx, onClick }: { tx: Transaction; onClick: () => void })
         <span className="tx-title">{head}{tx.photo_path && <IconPhoto size={14} className="tx-photo" aria-label="Has photo" />}</span>
         <span className="tx-sub">{sub}</span>
       </span>
-      <span className={isCredit ? 'tx-amt credit' : 'tx-amt'}>{isCredit ? '+' : ''}{fmtExact(tx.amount)}</span>
+      {pct === undefined ? (
+        <span className={isCredit ? 'tx-amt credit' : 'tx-amt'}>{isCredit ? '+' : ''}{fmtExact(tx.amount)}</span>
+      ) : (
+        <span className="tx-end">
+          <span className={isCredit ? 'tx-amt credit' : 'tx-amt'}>{isCredit ? '+' : ''}{fmtExact(tx.amount)}</span>
+          <span className="tx-pct">{pct < 1 ? '<1' : Math.round(pct)}% of spent</span>
+        </span>
+      )}
     </button>
   )
 }

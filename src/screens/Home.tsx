@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Doughnut } from 'react-chartjs-2'
-import { IconMenu2, IconSearch, IconSettings, IconX } from '@tabler/icons-react'
+import { IconEye, IconEyeOff, IconMenu2, IconSearch, IconSettings, IconX } from '@tabler/icons-react'
 import '../components/chartSetup'
 import { useData } from '../data'
 import { usePeriod } from '../lib/usePeriod'
@@ -12,16 +12,26 @@ import { GRAN_OPTIONS, Segmented } from '../components/Segmented'
 import { PeriodNav } from '../components/PeriodNav'
 import { TxRow } from '../components/TxRow'
 import { haptic } from '../lib/haptic'
+import { getPref } from '../lib/store'
 import { Sidebar } from '../components/Sidebar'
 import { TileSheet, type SheetKind } from '../components/TileSheet'
 
-function Tile({ label, value, tone, sub, wide, onClick }: { label: string; value: string; tone?: 'green' | 'red' | 'amber'; sub?: string; wide?: boolean; onClick: () => void }) {
+function Tile({ label, value, tone, sub, wide, hide, onClick }: { label: string; value: string; tone?: 'green' | 'red' | 'amber'; sub?: string; wide?: boolean; hide: boolean; onClick: () => void }) {
+  const [shown, setShown] = useState(false)
+  const masked = hide && !shown
   return (
-    <button className={`tile ${tone ?? ''} ${wide ? 'wide' : ''}`} onClick={() => { haptic(); onClick() }} aria-haspopup="dialog">
-      <small>{label}</small>
-      <b>{value}</b>
-      {sub && <small>{sub}</small>}
-    </button>
+    <div className={`tile tile-box ${tone ?? ''} ${wide ? 'wide' : ''} ${hide ? 'has-eye' : ''}`}>
+      <button className="tile-main" onClick={() => { haptic(); if (masked) setShown(true); else onClick() }} aria-haspopup={masked ? undefined : 'dialog'}>
+        <small>{label}</small>
+        <b>{masked ? '₹ ••••' : value}</b>
+        {sub && <small>{masked ? '••••' : sub}</small>}
+      </button>
+      {hide && (
+        <button className="tile-eye" onClick={() => { haptic(); setShown((v) => !v) }} aria-label={masked ? `Show ${label}` : `Hide ${label}`} aria-pressed={!masked}>
+          {masked ? <IconEye size={20} /> : <IconEyeOff size={20} />}
+        </button>
+      )}
+    </div>
   )
 }
 
@@ -33,6 +43,7 @@ export default function Home() {
   const [shown, setShown] = useState(5)
   const [topOpen, setTopOpen] = useState(false)
   const [menu, setMenu] = useState(false)
+  const hide = getPref('et.hideAmounts') === '1'
   const [sheet, setSheet] = useState<SheetKind | null>(null)
 
   const txs = useMemo(() => inPeriod(transactions, period), [transactions, period])
@@ -101,18 +112,18 @@ export default function Home() {
       <div className="tiles">
         {gran === 'week' ? (
           <>
-            <Tile label="Spent" value={fmt(sum.spent)} onClick={() => setSheet('spent')} />
-            <Tile label="Daily avg" value={fmt(sum.spent / daysElapsed)} onClick={() => setSheet('daily')} />
-            <Tile label="Invested + saved" value={fmt(sum.kept)} tone="green" onClick={() => setSheet('kept')} />
-            <Tile label="vs last week" value={change === null ? '—' : fmtPct(change)} tone={change === null ? undefined : change > 0 ? 'red' : 'green'} onClick={() => setSheet('change')} />
+            <Tile hide={hide} label="Spent" value={fmt(sum.spent)} onClick={() => setSheet('spent')} />
+            <Tile hide={hide} label="Daily avg" value={fmt(sum.spent / daysElapsed)} onClick={() => setSheet('daily')} />
+            <Tile hide={hide} label="Invested + saved" value={fmt(sum.kept)} tone="green" onClick={() => setSheet('kept')} />
+            <Tile hide={hide} label="vs last week" value={change === null ? '—' : fmtPct(change)} tone={change === null ? undefined : change > 0 ? 'red' : 'green'} onClick={() => setSheet('change')} />
           </>
         ) : (
           <>
-            <Tile label="Total balance" value={fmt(balance)} sub={carried !== 0 ? `incl. ${fmt(carried)} carried over` : undefined} onClick={() => setSheet('balance')} />
-            <Tile label="Income" value={fmt(sum.income)} onClick={() => setSheet('income')} />
-            <Tile label="Spent" value={fmt(sum.spent)} onClick={() => setSheet('spent')} />
-            <Tile label="Invested + saved" value={fmt(sum.kept)} tone="green" onClick={() => setSheet('kept')} />
-            <Tile label="Left" value={fmt(leftTotal)} tone={leftTone} wide onClick={() => setSheet('left')} />
+            <Tile hide={hide} label="Total balance" value={fmt(balance)} sub={carried !== 0 ? `incl. ${fmt(carried)} carried over` : undefined} onClick={() => setSheet('balance')} />
+            <Tile hide={hide} label="Income" value={fmt(sum.income)} onClick={() => setSheet('income')} />
+            <Tile hide={hide} label="Spent" value={fmt(sum.spent)} onClick={() => setSheet('spent')} />
+            <Tile hide={hide} label="Invested + saved" value={fmt(sum.kept)} tone="green" onClick={() => setSheet('kept')} />
+            <Tile hide={hide} label="Left" value={fmt(leftTotal)} tone={leftTone} wide onClick={() => setSheet('left')} />
           </>
         )}
       </div>

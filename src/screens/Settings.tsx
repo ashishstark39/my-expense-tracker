@@ -7,6 +7,7 @@ import { ICONS, iconFor } from '../lib/icons'
 import { parseCsv, toCsv } from '../lib/csv'
 import { disablePush, enablePush, getSubscription, pushSupported, saveSubscription, sendTestPush } from '../lib/push'
 import { haptic } from '../lib/haptic'
+import { getPref, setPref } from '../lib/store'
 import { todayISO } from '../lib/periods'
 import type { Category, CategoryKind, IncomeSource, Person } from '../types'
 
@@ -59,6 +60,7 @@ export default function Settings() {
   const [editPerson, setEditPerson] = useState<Partial<Person> | null>(null)
   const [editSrc, setEditSrc] = useState<Partial<IncomeSource> | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const [hideAmounts, setHideAmounts] = useState(() => getPref('et.hideAmounts') === '1')
   const [pushOn, setPushOn] = useState<boolean | null>(null)
 
   useEffect(() => {
@@ -273,6 +275,7 @@ export default function Settings() {
               <option value="calendar">Calendar (Jan–Dec)</option><option value="indian_fy">Indian FY (Apr–Mar)</option>
             </select>
           </label>
+          <label className="check"><input type="checkbox" checked={hideAmounts} onChange={(e) => { setHideAmounts(e.target.checked); setPref('et.hideAmounts', e.target.checked ? '1' : null) }} /> Hide amounts on Home tiles (tap the eye to reveal). Applies to this phone only.</label>
           <button className="btn ghost" type="button" onClick={() => { haptic(); setInfo(typeof navigator.vibrate === 'function' ? 'Sent a vibration (Vibration API).' : 'Sent a haptic tap (iOS switch). If you felt nothing, check Settings, Sounds & Haptics, System Haptics.') }}>Test vibration</button>
         </div>
       </Section>

@@ -3,7 +3,6 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { IconArrowLeft, IconBackspace, IconPhoto, IconTrash, IconX } from '@tabler/icons-react'
 import { useData } from '../data'
 import { iconFor } from '../lib/icons'
-import { getPref, setPref } from '../lib/store'
 import { todayISO } from '../lib/periods'
 import { compressImage, photoUrl, removePhoto, uploadPhoto } from '../lib/photo'
 import { haptic } from '../lib/haptic'
@@ -22,12 +21,12 @@ function display(s: string): string {
 export default function Add() {
   const { id } = useParams()
   const nav = useNavigate()
-  const { household, people, categories, incomeSources, allTransactions, addTx, updateTx, deleteTx } = useData()
+  const { household, people, categories, catMap, incomeSources, allTransactions, addTx, updateTx, deleteTx } = useData()
   const editing = id ? allTransactions.find((t) => t.id === id) : undefined
 
   const [type, setType] = useState<TxType>(editing?.type ?? 'expense')
   const [amount, setAmount] = useState(editing ? String(editing.amount) : '')
-  const [catId, setCatId] = useState<string | null>(editing?.category_id ?? getPref('et.lastCat'))
+  const [catId, setCatId] = useState<string | null>(editing?.category_id ?? null)
   const [srcId, setSrcId] = useState<string | null>(editing?.income_source_id ?? null)
   const [paidBy, setPaidBy] = useState<string | null>(editing?.paid_by_person_id ?? null)
   const [date, setDate] = useState(editing?.date ?? todayISO())
@@ -36,6 +35,8 @@ export default function Add() {
   const [newPhoto, setNewPhoto] = useState<Blob | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const [split, setSplit] = useState(false)
+  const [parts, setParts] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [expanded, setExpanded] = useState(!!editing)
   const [overflowing, setOverflowing] = useState(false)
@@ -87,10 +88,27 @@ export default function Add() {
   const cats = categories.filter((c) => !c.archived || c.id === editing?.category_id)
   const sources = incomeSources
   const value = Number(amount || '0')
-  const ready =
-    value > 0 &&
-    note.trim().length > 0 &&
-    (type === 'expense' ? !!catId && cats.some((c) => c.id === catId) && paidBy !== null : !!srcId && paidBy !== null)
+  const splitOn = split && type === 'expense' && !editing
+  const partList = Object.entries(parts).map(([id, v]) => ({ id, cents: Math.round(Number(v || '0') * 100) }))
+  const splitCents = partList.reduce((a, x) => a + x.cents, 0)
+  const remaining = Math.round(value * 100) - splitCents
+  const splitOk = partList.length >= 2 && partList.every((x) => x.cents > 0) && remaining === 0
+
+  function togglePart(id: string) {
+    setParts((p) => {
+      const { [id]: gone, ...rest } = p
+      return gone !== undefined ? rest : { ...p, [id]: '' }
+    })
+  }
+
+  function divideEqually() {
+    const ids = Object.keys(parts)
+    if (ids.length === 0 || value <= 0) return
+    const total = Math.round(value * 100)
+    const base = Math.floor(total / ids.length)
+    const extra = total - base * ids.length
+    setParts(Object.fromEntries(ids.map((id, i) => [id, ((base + (i < extra ? 1 : 0)) / 100).toFixed(2)])))
+  }
 
   function press(k: string) {
     setAmount((s) => {
@@ -104,7 +122,20 @@ export default function Add() {
   }
 
   async function save() {
-    if (!ready || busy) return
+    if (busy) return
+    const problem =
+      value <= 0 ? 'Enter an amount.'
+      : type === 'credit' && !srcId ? 'Choose an income source.'
+      : type === 'expense' && splitOn && partList.length < 2 ? 'Pick at least two categories to split across.'
+      : type === 'expense' && splitOn && !splitOk ? 'The split amounts must add up to the total.'
+      : type === 'expense' && !splitOn && !(catId && cats.some((c) => c.id === catId)) ? 'Choose a category.'
+      : paidBy === null ? (type === 'expense' ? 'Choose who paid.' : 'Choose who it is credited to.')
+      : !note.trim() ? 'Add a note.'
+      : null
+    if (problem) {
+      setError(problem)
+      return
+    }
     haptic()
     setBusy(true)
     setError(null)
@@ -117,6 +148,25 @@ export default function Add() {
         setBusy(false)
         return
       }
+    }
+    if (splitOn) {
+      // One entry per category, same date, note and payer. The photo stays on the first one.
+      let saved = 0
+      for (const part of partList) {
+        const r = await addTx({
+          household_id: household.id, type: 'expense', amount: part.cents / 100, date,
+          category_id: part.id, income_source_id: null, paid_by_person_id: paidBy,
+          note: note.trim(), photo_path: saved === 0 ? path : null,
+        })
+        if (r.error) {
+          setError(`${r.error}${saved ? ` (${saved} of ${partList.length} parts were saved, check Home before retrying)` : ''}`)
+          setBusy(false)
+          return
+        }
+        saved++
+      }
+      nav('/')
+      return
     }
     const row = {
       household_id: household.id,
@@ -137,7 +187,6 @@ export default function Add() {
     }
     const old = editing?.photo_path
     if (old && old !== path) void removePhoto(old)
-    if (type === 'expense' && catId) setPref('et.lastCat', catId)
     nav('/')
   }
 
@@ -174,8 +223,9 @@ export default function Add() {
         {type === 'expense'
           ? cats.map((c) => {
               const Icon = iconFor(c.icon)
+              const on = splitOn ? c.id in parts : c.id === catId
               return (
-                <button key={c.id} className={`chip ${c.id === catId ? 'on' : ''}`} style={c.id === catId ? { background: c.color, borderColor: c.color, color: '#fff' } : undefined} onClick={() => setCatId(c.id)}>
+                <button key={c.id} className={`chip ${on ? 'on' : ''}`} style={on ? { background: c.color, borderColor: c.color, color: '#fff' } : undefined} aria-pressed={on} onClick={() => (splitOn ? togglePart(c.id) : setCatId(c.id))}>
                   <Icon size={16} stroke={1.75} />{c.name}
                 </button>
               )
@@ -187,6 +237,29 @@ export default function Add() {
 
       {type === 'expense' && (overflowing || expanded) && (
         <button type="button" className="more-btn" onClick={() => setExpanded((v) => !v)}>{expanded ? 'Show fewer' : 'More categories'}</button>
+      )}
+
+      {type === 'expense' && !editing && (
+        <button type="button" className="more-btn" aria-pressed={split} onClick={() => setSplit((v) => !v)}>{split ? 'Cancel split' : 'Split across categories'}</button>
+      )}
+      {splitOn && (
+        <div className="split-box">
+          {partList.length < 2 && <p className="muted small">Pick two or more categories above, then enter an amount for each.</p>}
+          {partList.map((x) => (
+            <label key={x.id} className="split-row">
+              <span><span className="dot" style={{ background: catMap.get(x.id)?.color }} /> {catMap.get(x.id)?.name}</span>
+              <input type="number" inputMode="decimal" min={0} step="0.01" placeholder="0" value={parts[x.id]} onChange={(e) => setParts({ ...parts, [x.id]: e.target.value })} aria-label={`Amount for ${catMap.get(x.id)?.name}`} />
+            </label>
+          ))}
+          {partList.length >= 2 && (
+            <div className="row-between">
+              <small className={remaining === 0 ? 'pos' : remaining < 0 ? 'neg' : 'muted'}>
+                {remaining === 0 ? 'Fully divided' : remaining > 0 ? `₹${(remaining / 100).toLocaleString('en-IN')} left to divide` : `₹${(-remaining / 100).toLocaleString('en-IN')} too much`}
+              </small>
+              <button type="button" className="btn ghost" onClick={divideEqually}>Divide equally</button>
+            </div>
+          )}
+        </div>
       )}
 
       {(
@@ -221,7 +294,7 @@ export default function Add() {
         ))}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
-      <button className="btn primary full" disabled={!ready || busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button>
+      <button className="btn primary full" disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button>
     </div>
   )
 }
